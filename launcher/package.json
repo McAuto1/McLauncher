@@ -11,6 +11,7 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "icon": "node scripts/make-icon.cjs",
     "dist": "electron-vite build && electron-builder --win --publish never",
     "release": "electron-vite build && electron-builder --win --publish always"
   },
@@ -33,8 +34,17 @@
     "productName": "McLauncher",
     "directories": { "output": "dist", "buildResources": "resources" },
     "files": ["out/**/*", "package.json"],
-    "win": { "target": "nsis", "icon": "resources/icon.png" },
-    "nsis": { "oneClick": true, "perMachine": false, "shortcutName": "McLauncher" },
+    "win": { "target": "nsis", "icon": "resources/icon.png", "executableName": "McLauncher" },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "McLauncher",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "McLauncher-Setup-${version}.${ext}"
+    },
     "publish": { "provider": "github", "owner": "CHANGE_ME", "repo": "mclauncher" }
   }
 }
