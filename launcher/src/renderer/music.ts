@@ -21,7 +21,8 @@ export class Music {
   get title(): string { return this.tracks[this.index]?.title ?? '' }
 
   load(tracks: Track[]): void {
-    this.tracks = [...tracks].sort(() => Math.random() - 0.5)
+    const shuffle = (list: Track[]) => list.map((t) => [Math.random(), t] as const).sort((a, b) => a[0] - b[0]).map(([, t]) => t)
+    this.tracks = [...tracks.filter((t) => t.first), ...shuffle(tracks.filter((t) => !t.first))]
     this.index = 0
     if (this.hasTracks) this.el.src = this.tracks[0].url
     this.onChange()

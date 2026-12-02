@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'com.mcauto.mclauncher'
-version = '1.1.0'
+version = '1.2.0'
 
 repositories {
 	mavenCentral()
@@ -12,6 +12,12 @@ repositories {
 
 dependencies {
 	compileOnly 'io.papermc.paper:paper-api:26.3.build.273-stable'
+	// Netty ships inside the Paper server; only needed to compile the port-sharing bridge.
+	compileOnly 'io.netty:netty-transport:4.1.118.Final'
+	compileOnly 'io.netty:netty-buffer:4.1.118.Final'
+	testImplementation 'io.netty:netty-transport:4.1.118.Final'
+	testImplementation 'io.netty:netty-buffer:4.1.118.Final'
+	testImplementation 'io.papermc.paper:paper-api:26.3.build.273-stable'
 	testImplementation 'org.junit.jupiter:junit-jupiter:5.13.4'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 	testImplementation 'com.google.code.gson:gson:2.13.2'

@@ -1,24 +1,25 @@
 // Edit these before you ship McLauncher to your friends.
 export const CONFIG = {
   serverName: 'La Gran Serie',
-  serverAddress: 'play.example.com', // your PebbleHost address
+  // Local test server for now (server-local/start.bat). Change both to the real host when moving: see MIGRATION.md.
+  serverAddress: 'localhost', // your server's public IP or domain
   serverPort: 25565,
 
   minecraft: '26.3',
   fabricLoader: '0.20.1',
 
   // Where the modpack manifest and advent/event content live (GitHub raw or Releases).
-  manifestUrl: 'https://raw.githubusercontent.com/CHANGE_ME/mclauncher/main/modpack/manifest.json',
-  contentUrl: 'https://raw.githubusercontent.com/CHANGE_ME/mclauncher/main/modpack/content.json',
+  manifestUrl: 'https://raw.githubusercontent.com/McAuto1/McLauncher/main/modpack/manifest.json',
+  contentUrl: 'https://raw.githubusercontent.com/McAuto1/McLauncher/main/modpack/content.json',
 
   // Your own Azure app (approved by Mojang). Empty = msmc's built-in default, OK for local testing only.
   azureClientId: '',
 
-  // The McLauncherGuard plugin's web API (its own open port on PebbleHost, see config.yml -> api.port).
-  apiUrl: 'http://play.example.com:25566',
+  // The McLauncherGuard plugin's web API. It shares the Minecraft port, so same address and port as the server.
+  apiUrl: 'http://localhost:25565',
 
   // Where cosmetics art lives (catalog.json, capes/, hats/). Must end with a slash. Bundled copies are the fallback.
-  cosmeticsUrl: 'https://raw.githubusercontent.com/CHANGE_ME/mclauncher/main/modpack/cosmetics/',
+  cosmeticsUrl: 'https://raw.githubusercontent.com/McAuto1/McLauncher/main/modpack/cosmetics/',
 
   // How often McLauncher looks for a new version of itself and of the modpack/news.
   updateCheckMinutes: 10,
@@ -53,7 +54,19 @@ export const DEFAULT_SETTINGS: Settings = {
   lang: 'auto'
 }
 
-export interface Track { title: string; url: string }
+export interface Track { title: string; url: string; /** plays first (McLauncher's own Christmas song) */ first?: boolean }
+
+/**
+ * Songs the launcher plays, taken from Minecraft's own game files (sound path without .ogg).
+ * The rest of the soundtrack plays in game: see companion-mod assets/minecraft/sounds.json.
+ */
+// Plus McLauncher's own Christmas song in resources/music (made by scripts/music/make-christmas.cjs), which plays first.
+export const LAUNCHER_SONGS: { title: string; sound: string }[] = [
+  { title: 'Sweden · C418', sound: 'music/game/sweden' },
+  { title: 'Wet Hands · C418', sound: 'music/game/wet_hands' },
+  { title: 'Subwoofer Lullaby · C418', sound: 'music/game/subwoofer_lullaby' },
+  { title: 'Moog City 2 · C418', sound: 'music/menu/moog_city_2' }
+]
 export interface ModEntry { id: string; name: string; version: string; path: string; sha1: string; ok: boolean | null }
 
 export interface ServerStatus {

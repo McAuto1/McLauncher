@@ -13,6 +13,7 @@ import { syncModpack, type Manifest } from './modpack'
 import { sanitizeOptions } from './ticket'
 import { apiEquip, apiGive, apiGrant, apiMe, apiOpen, apiPing, apiPlayers, forgetApiSession } from './api'
 import { cosmeticsResponse, loadCatalog } from './cosmetics'
+import { mcSongFile, mcTracks } from './mcmusic'
 
 let win: BrowserWindow | null = null
 let running = false
@@ -165,12 +166,14 @@ ipcMain.handle('cosmetics:catalog', () => loadCatalog())
 ipcMain.handle('clipboard:write', (_e, text: string) => clipboard.writeText(String(text)))
 
 ipcMain.handle('music:list', async (): Promise<Track[]> => {
+  // McLauncher's own songs (resources/music) play first, then Minecraft's songs from the game files.
+  const mc = await mcTracks().catch(() => [] as Track[])
+  let own: Track[] = []
   try {
     const files = (await readdir(musicDir())).filter((f) => AUDIO.has(extname(f).toLowerCase())).sort()
-    return files.map((f) => ({ title: basename(f, extname(f)), url: `mlmedia://music/${encodeURIComponent(f)}` }))
-  } catch {
-    return []
-  }
+    own = files.map((f) => ({ title: basename(f, extname(f)), url: `mlmedia://music/${encodeURIComponent(f)}`, first: true }))
+  } catch {}
+  return [...mc, ...own]
 })
 
 ipcMain.handle('settings:get', () => loadSettings())
@@ -209,6 +212,11 @@ app.whenReady().then(() => {
     const url = new URL(req.url)
     const path = decodeURIComponent(url.pathname).replace(/^\/+/, '')
     if (url.hostname === 'cosmetics') return cosmeticsResponse(path)
+    if (url.hostname === 'mc') {
+      return mcSongFile(path)
+        .then((f) => (f ? net.fetch(pathToFileURL(f).toString()) : new Response('Not found', { status: 404 })))
+        .catch(() => new Response('Not found', { status: 404 }))
+    }
     const file = normalize(join(musicDir(), path))
     if (!file.startsWith(normalize(musicDir()))) return new Response('Not found', { status: 404 })
     return net.fetch(pathToFileURL(file).toString())

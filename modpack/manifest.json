@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.2",
+  "version": "2026.12.4",
   "minecraft": "26.3",
   "fabricLoader": "0.20.1",
   "managedFolders": [
@@ -14,9 +14,9 @@
       "sha1": "fcbba93cdddf717dcd35238370f1798ebb7dae46"
     },
     {
-      "path": "mods/mclauncher-companion-1.1.0.jar",
-      "url": "files/mods/mclauncher-companion-1.1.0.jar",
-      "sha1": "fbf4d985647439c35d8d00873dc33e5d92a9c658"
+      "path": "mods/mclauncher-companion-1.2.1.jar",
+      "url": "files/mods/mclauncher-companion-1.2.1.jar",
+      "sha1": "8ee8a868113a0eec53963445c9a6332350aabb8f"
     }
   ]
 }

@@ -14,7 +14,7 @@ kick-after-seconds: 6
 modpack-version: ""
 
 # The modpack manifest. Every mod jar a player loads must match a file in it, byte for byte (SHA-1).
-manifest-url: "https://raw.githubusercontent.com/CHANGE_ME/mclauncher/main/modpack/manifest.json"
+manifest-url: "https://raw.githubusercontent.com/McAuto1/McLauncher/main/modpack/manifest.json"
 
 # Mod ids allowed on the client (top-level mods). Extra safety on top of the file check.
 allowed-mods:
@@ -22,12 +22,14 @@ allowed-mods:
   - fabric-api
 
 # Cosmetics: where catalog.json and the textures live. Must end with a slash.
-cosmetics-url: "https://raw.githubusercontent.com/CHANGE_ME/mclauncher/main/modpack/cosmetics/"
+cosmetics-url: "https://raw.githubusercontent.com/McAuto1/McLauncher/main/modpack/cosmetics/"
 
-# McLauncher's web API (sign-in, advent cases, items, friends' cards). Needs its own open port.
-# On PebbleHost: ask for an extra port and put its number here, then set apiUrl in McLauncher's config.ts.
+# McLauncher's web API (sign-in, advent cases, items, friends' cards).
+# By default it shares the Minecraft port: no extra port needed. apiUrl in McLauncher's config.ts = http://your-address:25565
+# Set share-minecraft-port to false to give it its own port instead (then open that port at your host).
 api:
   enabled: true
+  share-minecraft-port: true
   host: "0.0.0.0"
   port: 25566
 

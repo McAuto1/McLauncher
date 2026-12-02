@@ -86,6 +86,9 @@ public final class ApiServer {
 		log.info("McLauncher API listening on port " + port);
 	}
 
+	/** The port the API really listens on (useful when started on port 0). */
+	public int port() { return server.getAddress().getPort(); }
+
 	public void stop() {
 		if (server != null) server.stop(0);
 	}
@@ -138,7 +141,11 @@ public final class ApiServer {
 	}
 
 	private boolean allow(HttpExchange ex) {
-		String ip = ex.getRemoteAddress().getAddress().getHostAddress();
+		InetSocketAddress from = ex.getRemoteAddress();
+		// Requests that came in through the shared Minecraft port arrive from 127.0.0.1: use the player's real IP.
+		String ip = from.getAddress().isLoopbackAddress()
+			? ApiBridge.REAL_IP.getOrDefault(from.getPort(), "local")
+			: from.getAddress().getHostAddress();
 		long minute = now() / 60;
 		Window w = rate.compute(ip, (k, old) -> old == null || old.start != minute ? new Window(minute, 1) : new Window(minute, old.count + 1));
 		if (rate.size() > 5000) rate.clear();

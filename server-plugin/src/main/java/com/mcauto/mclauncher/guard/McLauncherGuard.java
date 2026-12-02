@@ -54,6 +54,7 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 	private volatile Cases cases;
 	private Store store;
 	private ApiServer api;
+	private ApiBridge bridge;
 	private long tick;
 
 	@Override
@@ -77,6 +78,8 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 
 	@Override
 	public void onDisable() {
+		if (bridge != null) bridge.uninstall();
+		bridge = null;
 		if (api != null) api.stop();
 	}
 
@@ -156,10 +159,23 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 					return false;
 				}
 			});
+		boolean shared = getConfig().getBoolean("api.share-minecraft-port", true);
 		try {
+			if (shared) {
+				// Listen on localhost only; the bridge pipes web requests from the Minecraft port to it.
+				api.start("127.0.0.1", 0);
+				bridge = new ApiBridge(getLogger(), api.port());
+				if (bridge.install()) {
+					getLogger().info("McLauncher API shares the Minecraft port " + getServer().getPort() + ".");
+					return;
+				}
+				bridge = null;
+				api.stop();
+				getLogger().warning("Falling back to the API's own port (api.port).");
+			}
 			api.start(getConfig().getString("api.host", "0.0.0.0"), getConfig().getInt("api.port", 25566));
 		} catch (IOException e) {
-			getLogger().severe("McLauncher API couldn't open port " + getConfig().getInt("api.port", 25566) + ": " + e.getMessage()
+			getLogger().severe("McLauncher API couldn't start: " + e.getMessage()
 				+ ". Players can't sign in to McLauncher until this works.");
 		}
 	}
