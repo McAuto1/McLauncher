@@ -1,0 +1,40 @@
+{
+  "name": "mclauncher",
+  "productName": "McLauncher",
+  "version": "0.1.0",
+  "description": "McLauncher - the launcher for La Gran Serie",
+  "author": "McAuto",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "dist": "electron-vite build && electron-builder --win --publish never",
+    "release": "electron-vite build && electron-builder --win --publish always"
+  },
+  "dependencies": {
+    "@fontsource/press-start-2p": "^5.2.7",
+    "electron-updater": "^6.8.11",
+    "minecraft-launcher-core": "^3.18.2",
+    "msmc": "^5.0.5"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  },
+  "build": {
+    "appId": "com.mcauto.mclauncher",
+    "productName": "McLauncher",
+    "directories": { "output": "dist", "buildResources": "resources" },
+    "files": ["out/**/*", "package.json"],
+    "win": { "target": "nsis", "icon": "resources/icon.png" },
+    "nsis": { "oneClick": true, "perMachine": false, "shortcutName": "McLauncher" },
+    "publish": { "provider": "github", "owner": "CHANGE_ME", "repo": "mclauncher" }
+  }
+}

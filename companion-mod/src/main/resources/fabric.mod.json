@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "mclauncher-companion",
+  "version": "${version}",
+  "name": "McLauncher Companion",
+  "description": "Tells the La Gran Serie server that you joined with McLauncher.",
+  "authors": ["McAuto"],
+  "license": "All-Rights-Reserved",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.mcauto.mclauncher.Companion"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "~26.3",
+    "fabric-api": "*"
+  }
+}

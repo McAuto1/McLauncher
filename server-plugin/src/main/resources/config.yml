@@ -1,0 +1,22 @@
+# Must be the same as ticketSecret in launcher/src/shared/config.ts
+ticket-secret: change-me-to-a-long-random-string
+
+# How old a McLauncher ticket may be. A ticket is made each time a player presses Play.
+max-ticket-age-hours: 12
+
+# Seconds a player has after joining to send their ticket before they get kicked.
+kick-after-seconds: 6
+
+# If set, the ticket's modpack version must match this (e.g. "2026.12.1"). Leave empty to skip.
+modpack-version: ""
+
+# Mod ids allowed on the client (top-level mods only). Anything else = kick.
+# mclauncher-companion and fabric-api are always needed.
+allowed-mods:
+  - mclauncher-companion
+  - fabric-api
+
+kick-messages:
+  no-launcher: "<red>Join La Gran Serie with McLauncher.</red>"
+  bad-ticket: "<red>Your McLauncher ticket is invalid or too old. Press Play in McLauncher again.</red>"
+  bad-mods: "<red>Mods not allowed on La Gran Serie: <mods></red>"

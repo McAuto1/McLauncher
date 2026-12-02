@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://mc-heads.net; font-src 'self' data:" />
+  <title>McLauncher</title>
+</head>
+<body>
+  <canvas id="snow"></canvas>
+
+  <div class="titlebar">
+    <span class="titlebar-name">McLauncher</span>
+    <div class="titlebar-buttons">
+      <button id="btn-min" aria-label="Minimize">&#8211;</button>
+      <button id="btn-close" aria-label="Close">&#10005;</button>
+    </div>
+  </div>
+
+  <aside class="sidebar">
+    <div class="snowcap"></div>
+    <div class="brand">
+      <div class="logo" aria-hidden="true"><span>ML</span><i class="logo-holly"></i></div>
+      <div>
+        <div class="wordmark">McLauncher</div>
+        <div class="brand-sub" id="server-name">La Gran Serie</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <button data-page="home" class="on">Home</button>
+      <button data-page="advent">Advent</button>
+      <button data-page="friends">Friends</button>
+      <button data-page="modpack">Modpack</button>
+      <button data-page="settings">Settings</button>
+    </nav>
+    <div class="account" id="account">
+      <img id="account-head" alt="" />
+      <div>
+        <div id="account-name">Not signed in</div>
+        <div class="account-tag">Premium</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="lights" id="lights"></div>
+
+    <section class="page" id="page-home">
+      <div class="hero glass">
+        <div>
+          <h1 id="hero-title">La Gran Serie</h1>
+          <div class="muted" id="hero-season">Season 1</div>
+          <div class="hero-row">
+            <span class="chip" id="countdown">…</span>
+            <span class="status"><i class="dot" id="status-dot"></i><span id="status-text">Checking server…</span></span>
+          </div>
+        </div>
+        <div class="tree" aria-hidden="true">
+          <i class="star"></i><i class="t1"><b class="o r"></b></i><i class="t2"><b class="o g"></b></i><i class="t3"><b class="o b"></b><b class="o r2"></b></i><i class="trunk"></i>
+          <i class="gift g1"></i><i class="gift g2"></i>
+        </div>
+      </div>
+      <div class="cards">
+        <div class="glass card">
+          <div class="label">Today's advent</div>
+          <div id="today-advent">Nothing today</div>
+        </div>
+        <div class="glass card">
+          <div class="label">Friends online</div>
+          <div class="heads" id="home-heads"><span class="muted">Nobody yet</span></div>
+        </div>
+      </div>
+      <div class="glass card news" id="news"></div>
+      <div class="playbar">
+        <div class="muted" id="version-line"></div>
+        <div class="candy"><button class="play" id="btn-play">PLAY</button></div>
+      </div>
+    </section>
+
+    <section class="page hidden" id="page-advent">
+      <div class="page-head"><h2>Advent calendar</h2><span class="muted" id="advent-day"></span></div>
+      <div class="advent" id="advent"></div>
+      <div class="glass card" id="advent-detail"><span class="muted">Pick a door.</span></div>
+    </section>
+
+    <section class="page hidden" id="page-friends">
+      <div class="friends-grid">
+        <div class="glass card">
+          <div class="label" id="friends-count">Friends</div>
+          <div id="friends-list"></div>
+        </div>
+        <div class="glass card santa">
+          <div class="label santa-title">Secret Santa</div>
+          <div class="giftbox" aria-hidden="true"><i></i></div>
+          <div class="muted">You give a gift to</div>
+          <div class="pixel gold">? ? ?</div>
+          <div class="muted small" id="santa-note"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page hidden" id="page-modpack">
+      <div class="page-head"><h2>Modpack</h2></div>
+      <div class="glass card">
+        <p>McLauncher keeps your <code>mods</code>, <code>resourcepacks</code> and <code>shaderpacks</code> folders exactly like the server's list. Extra files get removed every time you press Play.</p>
+        <p class="muted" id="modpack-info"></p>
+        <button class="ghost" id="btn-folder">Open game folder</button>
+      </div>
+    </section>
+
+    <section class="page hidden" id="page-settings">
+      <div class="page-head"><h2>Settings</h2></div>
+      <div class="glass card settings">
+        <label>Memory <span id="ram-out"></span>
+          <input type="range" id="ram" min="2048" max="16384" step="512" />
+        </label>
+        <label class="check"><input type="checkbox" id="close-on-launch" /> Close McLauncher when the game starts</label>
+        <label class="check"><input type="checkbox" id="snow-toggle" /> Falling snow</label>
+        <button class="ghost" id="btn-logout">Sign out</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="overlay hidden" id="login">
+    <div class="glass dialog center">
+      <div class="logo big" aria-hidden="true"><span>ML</span><i class="logo-holly"></i></div>
+      <h2>Welcome to McLauncher</h2>
+      <p class="muted">Sign in with the Microsoft account that owns Minecraft.</p>
+      <div class="candy"><button class="play" id="btn-login">SIGN IN</button></div>
+      <p class="error" id="login-error"></p>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="launching">
+    <div class="glass dialog">
+      <h2 id="launch-title">Getting ready…</h2>
+      <ul class="steps" id="steps"></ul>
+      <div class="bar"><div id="bar-fill"></div></div>
+      <p class="muted small" id="tip"></p>
+      <p class="error" id="launch-error"></p>
+      <button class="ghost hidden" id="btn-dismiss">Close</button>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="update-toast">A McLauncher update is ready. <button class="ghost" id="btn-update">Restart</button></div>
+
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "version": "2026.12.1",
+  "minecraft": "26.3",
+  "fabricLoader": "0.20.1",
+  "managedFolders": [
+    "mods",
+    "resourcepacks",
+    "shaderpacks"
+  ],
+  "files": [
+    {
+      "path": "mods/fabric-api-0.168.0+26.3.jar",
+      "url": "files/mods/fabric-api-0.168.0+26.3.jar",
+      "sha1": "fcbba93cdddf717dcd35238370f1798ebb7dae46"
+    },
+    {
+      "path": "mods/mclauncher-companion-1.0.0.jar",
+      "url": "files/mods/mclauncher-companion-1.0.0.jar",
+      "sha1": "4f40bc46085c8bb7316c45f7890ba5cc26f08b1d"
+    }
+  ]
+}

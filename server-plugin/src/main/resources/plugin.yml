@@ -1,0 +1,17 @@
+name: McLauncherGuard
+version: '${version}'
+main: com.mcauto.mclauncher.guard.McLauncherGuard
+api-version: '26.3'
+description: Only lets players in who joined with McLauncher and the approved mods.
+author: McAuto
+commands:
+  mclauncher:
+    description: Reload McLauncherGuard or check a player
+    usage: /mclauncher <reload|status>
+    permission: mclauncher.admin
+permissions:
+  mclauncher.admin:
+    default: op
+  mclauncher.bypass:
+    description: Join without McLauncher (for admins testing from another client)
+    default: false
