@@ -11,30 +11,45 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "icon": "node scripts/make-icon.cjs",
+    "icon": "node --no-warnings scripts/make-icon.mts",
     "dist": "electron-vite build && electron-builder --win --publish never",
     "release": "electron-vite build && electron-builder --win --publish always"
   },
   "dependencies": {
-    "@fontsource/press-start-2p": "^5.2.7",
     "electron-updater": "^6.8.11",
     "minecraft-launcher-core": "^3.18.2",
     "msmc": "^5.0.5"
   },
   "devDependencies": {
+    "@fontsource-variable/fraunces": "^5.3.0",
+    "@fontsource-variable/nunito": "^5.3.0",
+    "@fontsource/press-start-2p": "^5.3.0",
     "@types/node": "^26.6.11",
+    "@types/three": "^0.156.0",
     "electron": "^45.6.0",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "skinview3d": "^3.4.2",
+    "three": "^0.156.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.1"
   },
   "build": {
     "appId": "com.mcauto.mclauncher",
     "productName": "McLauncher",
-    "directories": { "output": "dist", "buildResources": "resources" },
-    "files": ["out/**/*", "package.json"],
-    "win": { "target": "nsis", "icon": "resources/icon.png", "executableName": "McLauncher" },
+    "directories": {
+      "output": "dist",
+      "buildResources": "resources"
+    },
+    "files": [
+      "out/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "resources/icon.png",
+      "executableName": "McLauncher"
+    },
     "nsis": {
       "oneClick": true,
       "perMachine": false,
@@ -45,6 +60,28 @@
       "deleteAppDataOnUninstall": false,
       "artifactName": "McLauncher-Setup-${version}.${ext}"
     },
-    "publish": { "provider": "github", "owner": "CHANGE_ME", "repo": "mclauncher" }
+    "publish": {
+      "provider": "github",
+      "owner": "CHANGE_ME",
+      "repo": "mclauncher"
+    },
+    "extraResources": [
+      {
+        "from": "resources/music",
+        "to": "music",
+        "filter": [
+          "**/*",
+          "!.gitkeep"
+        ]
+      },
+      {
+        "from": "../modpack/cosmetics",
+        "to": "cosmetics",
+        "filter": [
+          "**/*",
+          "!TEMPLATE.png"
+        ]
+      }
+    ]
   }
 }

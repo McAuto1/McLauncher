@@ -1,67 +1,144 @@
+import '@fontsource-variable/fraunces/full.css'
+import '@fontsource-variable/nunito'
 import '@fontsource/press-start-2p'
-import './style.css'
+import './styles/tokens.css'
+import './styles/scene.css'
+import './styles/app.css'
+import './styles/cases.css'
 import type { Api } from '../preload'
-import type { Account, Content, LaunchStep, ServerStatus, Settings } from '../shared/config'
+import type {
+  Account, Catalog, Content, LaunchStep, Me, ModEntry, OpenResult, PublicPlayer, Result, ServerStatus, Settings, Slot, Track, UiConfig
+} from '../shared/config'
+import { $, esc, head } from './util'
+import { setLang, t } from './i18n'
+import { configureSfx, sfx } from './sfx'
+import { Music } from './music'
+import { mountLogo } from './logo'
+import { mountBlockIcon } from './blockIcon'
+import { buildScene } from './scene/scene'
+import { buildLights } from './scene/lights'
+import { buildFrost } from './scene/frost'
+import { setFriendOrnaments } from './scene/tree'
+import { hideSkin, pauseSkin, setHomeLook, showSkin, type Look } from './skin'
+import { caseById, caseForDoor, cardHtml, cos, gradientText, itemById, L, media, myCard, today } from './cosmetics'
+import { renderAdvent, type AdventCtx } from './advent'
+import { renderWardrobe, wardrobeVisible, type WardrobeCtx } from './wardrobe'
+import { playCase, rollLocal } from './caseOpen'
+import { applyUi, DEFAULT_UI, isDev, localUi, normalizeUi, renderDev, saveLocalUi, type DevCtx } from './devtools'
+import { initEggs, renderSecretCount, showDriller, showLumen, showMoon } from './eggs'
 
 declare global { interface Window { ml: Api } }
 const ml = window.ml
-const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
-
-const head = (who: string, size = 32) => `https://mc-heads.net/avatar/${encodeURIComponent(who)}/${size}`
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 let account: Account | null = null
 let content: Content
 let settings: Settings
 let status: ServerStatus | null = null
+let christmas = ''
+let mcVersion = ''
+let gameState: 'idle' | 'busy' | 'running' = 'idle'
+let lastStep = ''
+let uiDefaults: UiConfig = DEFAULT_UI
+let uiCfg: UiConfig = DEFAULT_UI
 
-// ---------- decorations ----------
-const BULBS = ['#e2484a', '#ffd76a', '#3fae6a', '#8fd8ff']
-for (let i = 0; i < 26; i++) {
-  const b = document.createElement('i')
-  b.className = 'bulb'
-  b.style.background = BULBS[i % BULBS.length]
-  $('lights').appendChild(b)
+// ---------- scene ----------
+const app = $('app')
+const view = $('view')
+const scene = buildScene($('scene'))
+buildLights($('lights'))
+buildFrost($('frost'))
+mountLogo($('logo'))
+mountLogo($('login-logo'), false)
+mountBlockIcon($('server-icon'))
+const music = new Music()
+
+// ---------- small helpers ----------
+const show = (id: string, on: boolean) => ($(id).hidden = !on)
+function fillRange(input: HTMLInputElement): void {
+  const min = Number(input.min || 0)
+  const max = Number(input.max || 1)
+  input.style.setProperty('--fill', `${((Number(input.value) - min) / (max - min)) * 100}%`)
 }
-
-const canvas = $<HTMLCanvasElement>('snow')
-const ctx = canvas.getContext('2d')!
-const flakes = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2, s: 0.0006 + Math.random() * 0.0012, d: Math.random() * 6 }))
-function snow(t: number): void {
-  canvas.width = innerWidth
-  canvas.height = innerHeight
-  if (settings?.snow !== false) {
-    ctx.fillStyle = 'rgba(255,255,255,0.8)'
-    for (const f of flakes) {
-      f.y += f.s
-      if (f.y > 1) { f.y = -0.02; f.x = Math.random() }
-      ctx.beginPath()
-      ctx.arc((f.x + Math.sin(t / 2000 + f.d) * 0.01) * canvas.width, f.y * canvas.height, f.r, 0, Math.PI * 2)
-      ctx.fill()
-    }
+let toastTimer = 0
+function toast(text: string, action?: { label: string; run: () => void }): void {
+  const el = $('toast')
+  el.innerHTML = `<span>${esc(text)}</span>`
+  if (action) {
+    const b = document.createElement('button')
+    b.className = 'btn-primary'
+    b.textContent = action.label
+    b.onclick = action.run
+    el.appendChild(b)
   }
-  requestAnimationFrame(snow)
+  el.hidden = false
+  clearTimeout(toastTimer)
+  if (!action) toastTimer = window.setTimeout(() => (el.hidden = true), 3200)
 }
-requestAnimationFrame(snow)
 
-// ---------- navigation ----------
-document.querySelectorAll<HTMLButtonElement>('.nav button').forEach((btn) => {
-  btn.onclick = () => {
-    document.querySelectorAll('.nav button').forEach((b) => b.classList.toggle('on', b === btn))
-    document.querySelectorAll('.page').forEach((p) => p.classList.toggle('hidden', p.id !== `page-${btn.dataset.page}`))
+// ---------- click sound (only on click, never on hover) ----------
+document.addEventListener('click', (e) => {
+  const b = (e.target as Element).closest('button')
+  if (!b || b.disabled) return
+  if (b.id === 'btn-play' || b.id === 'logo' || b.classList.contains('door') || b.getAttribute('role') === 'tab') return
+  sfx.click()
+})
+
+// ---------- window ----------
+$('btn-min').onclick = () => ml.minimize()
+$('btn-max').onclick = () => ml.maximize()
+$('btn-close').onclick = () => ml.close()
+
+// ---------- tabs ----------
+const allTabs = () => [...document.querySelectorAll<HTMLButtonElement>('.tabs [role=tab]')]
+const visibleTabs = () => allTabs().filter((tab) => !tab.hidden)
+function openPage(page: string): void {
+  allTabs().forEach((tab) => {
+    const on = tab.dataset.page === page
+    tab.setAttribute('aria-selected', String(on))
+    tab.tabIndex = on ? 0 : -1
+  })
+  document.querySelectorAll<HTMLElement>('.page').forEach((p) => (p.hidden = p.id !== `page-${page}`))
+  view.dataset.page = page
+  pauseSkin(page !== 'home')
+  wardrobeVisible(page === 'wardrobe', wardrobeCtx)
+  if (page === 'log') scrollLog()
+  if (page === 'friends') refreshPlayers()
+}
+allTabs().forEach((tab) => {
+  tab.onclick = () => {
+    if (tab.getAttribute('aria-selected') !== 'true') sfx.tab()
+    openPage(tab.dataset.page!)
+  }
+  tab.onkeydown = (e) => {
+    const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (!dir) return
+    const tabs = visibleTabs()
+    const next = tabs[(tabs.indexOf(tab) + dir + tabs.length) % tabs.length]
+    next.focus()
+    next.click()
   }
 })
-$('btn-min').onclick = () => ml.minimize()
-$('btn-close').onclick = () => ml.close()
 
 // ---------- account ----------
 function showAccount(a: Account | null): void {
+  if (a?.uuid !== account?.uuid) {
+    cos.me = null
+    cos.meError = ''
+  }
   account = a
-  $('login').classList.toggle('hidden', !!a)
-  $('account-name').textContent = a ? a.name : 'Not signed in'
-  const img = $<HTMLImageElement>('account-head')
+  show('login', !a)
+  $('profile-name').textContent = a ? a.name : t('account.none')
+  const img = $<HTMLImageElement>('profile-head')
   img.hidden = !a
-  if (a) img.src = head(a.uuid, 34)
+  $('btn-switch').hidden = !a
+  $('btn-dev').hidden = !isDev(a?.name)
+  if (a) img.src = head(a.uuid, 40)
+  if (a) showSkin(scene.playerSlot, a.skin, a.slim)
+  else hideSkin(scene.playerSlot)
+  if (view.dataset.page === 'wardrobe') wardrobeVisible(true, wardrobeCtx)
+  renderPlay()
+  renderCosmetics()
+  refreshMe()
 }
 
 $('btn-login').onclick = async () => {
@@ -70,154 +147,597 @@ $('btn-login').onclick = async () => {
   btn.disabled = true
   const res = await ml.login()
   btn.disabled = false
-  if (res.ok) showAccount(res.account)
-  else $('login-error').textContent = res.error
+  if (res.ok) {
+    sfx.jingle()
+    showAccount(res.account)
+  } else {
+    sfx.error()
+    $('login-error').textContent = res.error
+  }
 }
-$('btn-logout').onclick = async () => { await ml.logout(); showAccount(null) }
+async function signOut(): Promise<void> {
+  await ml.logout()
+  closeSettings()
+  closeDev()
+  showAccount(null)
+}
+$('btn-switch').onclick = (e) => {
+  e.stopPropagation()
+  signOut()
+}
+$('btn-logout').onclick = signOut
 
-// ---------- home ----------
-function countdown(christmas: string): void {
-  const days = Math.ceil((new Date(christmas).getTime() - Date.now()) / 86_400_000)
-  $('countdown').textContent = days > 1 ? `${days} days to Christmas` : days === 1 ? 'Christmas is tomorrow' : 'Merry Christmas'
+// ---------- cases, items and cards (McLauncherGuard API) ----------
+const look = (): Look => {
+  const cape = itemById(cos.me?.equipped.cape)
+  const hat = itemById(cos.me?.equipped.hat)
+  return { cape: cape?.texture ? media(cape.texture) : null, hat: hat?.model ? media(hat.model) : null }
 }
 
-function todayNumber(): number {
-  const d = new Date()
-  return d.getMonth() === 11 ? d.getDate() : 0
+async function refreshMe(): Promise<void> {
+  if (!account) {
+    renderCosmetics()
+    return
+  }
+  const who = account.uuid
+  const r: Result<Me> = await ml.me()
+  if (account?.uuid !== who) return
+  if (r.ok) {
+    cos.me = r.data
+    cos.meError = ''
+    cos.today = r.data.today
+  } else {
+    cos.meError = r.error
+  }
+  renderCosmetics()
 }
 
-async function refreshStatus(): Promise<void> {
-  const s: ServerStatus = await ml.status()
-  status = s
-  $('status-dot').classList.toggle('on', s.online)
-  $('status-text').textContent = s.online
-    ? `Online · ${s.players}/${s.max} · ${s.pingMs} ms`
-    : 'Server offline'
-  const heads = $('home-heads')
-  heads.innerHTML = s.names.length
-    ? s.names.map((n) => `<span class="head" title="${esc(n)}"><img src="${head(n, 30)}" alt="${esc(n)}"></span>`).join('')
-    : '<span class="muted">Nobody yet</span>'
+async function refreshCatalog(): Promise<void> {
+  const c: Catalog | null = await ml.catalog()
+  if (c) cos.catalog = c
+  const p: Result<{ today: string; firstDoor: string }> = await ml.apiPing()
+  if (p.ok) {
+    cos.today = p.data.today
+    cos.firstDoor = p.data.firstDoor
+  }
+}
+
+async function refreshPlayers(): Promise<void> {
+  const r: Result<PublicPlayer[]> = await ml.players()
+  cos.playersOk = r.ok
+  if (r.ok) cos.players = r.data
   renderFriends()
 }
 
-function renderHome(): void {
-  const today = content.advent.find((a) => a.day === todayNumber())
-  $('today-advent').textContent = today ? `Day ${today.day}: ${today.title}` : 'Nothing today'
-  $('hero-season').textContent = content.season
-  $('news').innerHTML = content.news.map((n) => `<div>${esc(n)}</div>`).join('')
+async function equip(slot: Slot, item: string | null): Promise<void> {
+  const r: Result<Record<string, string>> = await ml.equip(slot, item)
+  if (!r.ok) {
+    sfx.error()
+    toast(r.error)
+    return
+  }
+  if (cos.me) cos.me.equipped = r.data
+  sfx.jingle()
+  toast(item ? t('wardrobe.saved') : t('wardrobe.removed'))
+  renderCosmetics()
 }
 
-// ---------- advent ----------
-function renderAdvent(): void {
-  const today = todayNumber()
-  $('advent-day').textContent = today ? `Day ${today} of 24` : 'Starts December 1'
-  const grid = $('advent')
-  grid.innerHTML = ''
-  for (let d = 1; d <= 24; d++) {
-    const door = document.createElement('button')
-    const state = d < today ? 'past' : d === today ? 'today' : 'locked'
-    door.className = `glass door ${state}${d === 24 ? ' big' : ''}`
-    const icon = state === 'past' ? '\u2713' : state === 'today' || d === 24 ? '\u2605' : '\u2744'
-    door.innerHTML = `${d}<span class="ico">${icon}</span>`
-    door.onclick = () => {
-      const entry = content.advent.find((a) => a.day === d)
-      const box = $('advent-detail')
-      if (d > today) box.innerHTML = `<span class="muted">Door ${d} opens on December ${d}.</span>`
-      else if (entry) box.innerHTML = `<b>Day ${d}: ${esc(entry.title)}</b><div class="muted">${esc(entry.detail ?? '')}</div>`
-      else box.innerHTML = `<span class="muted">Nothing behind door ${d}.</span>`
-    }
-    grid.appendChild(door)
+async function openCase(req: { door: string } | { bonus: string }): Promise<void> {
+  const r: Result<OpenResult> = await ml.openCase(req)
+  if (!r.ok) {
+    sfx.error()
+    toast(r.error)
+    return
   }
+  await playCase({
+    caseId: r.data.case,
+    item: r.data.item,
+    duplicate: r.data.duplicate,
+    canEquip: true,
+    onEquip: (it) => equip(it.type, it.id)
+  })
+  await refreshMe()
+}
+
+const adventCtx: AdventCtx = {
+  signedIn: () => !!account,
+  event: (date) => (date.slice(5, 7) === '12' ? content?.advent.find((a) => a.day === Number(date.slice(8))) : undefined),
+  open: openCase
+}
+const wardrobeCtx: WardrobeCtx = { account: () => account, equip, look, lookBase: media('') }
+
+function renderProfile(): void {
+  const nameEl = $('profile-name')
+  nameEl.setAttribute('style', account ? gradientText(itemById(cos.me?.equipped.name)?.colors) : '')
+  if (!$('profile-pop').hidden && account) $('profile-pop-card').innerHTML = cardHtml(myCard(account.name, account.uuid))
+}
+
+function renderCosmetics(): void {
+  if (!content) return
+  renderAdvent(adventCtx)
+  renderWardrobe(wardrobeCtx)
+  renderToday()
+  renderProfile()
+  renderFriends()
+  setHomeLook(look(), media(''))
+}
+
+// Your own card pops up from the profile in the play bar.
+function toggleProfile(on: boolean = $('profile-pop').hidden === true): void {
+  if (!account) return
+  show('profile-pop', on)
+  if (on) {
+    $('profile-pop-card').innerHTML = cardHtml(myCard(account.name, account.uuid))
+    $('btn-pop-wardrobe').focus()
+  }
+}
+$('profile').onclick = () => toggleProfile()
+$('profile').onkeydown = (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault()
+    toggleProfile()
+  }
+}
+$('btn-pop-wardrobe').onclick = () => {
+  toggleProfile(false)
+  openPage('wardrobe')
+}
+document.addEventListener('pointerdown', (e) => {
+  if (!$('profile-pop').hidden && !(e.target as Element).closest('#profile-pop, #profile')) toggleProfile(false)
+})
+
+// ---------- home ----------
+function renderCountdown(): void {
+  const days = Math.ceil((new Date(christmas).getTime() - Date.now()) / 86_400_000)
+  $('countdown').textContent =
+    days > 1 ? t('count.days', { n: days }) : days === 1 ? t('count.one') : days === 0 ? t('count.today') : t('count.after')
+}
+
+function renderToday(): void {
+  const date = today()
+  const ev = adventCtx.event(date)
+  const c = caseForDoor(date)
+  const waiting = c && cos.me && !cos.me.doors[date] && date.slice(5, 7) !== '11'
+  $('today-event').textContent = ev ? ev.title : waiting ? L(c.name) : t('today.none')
+  $('today-detail').textContent = ev?.detail ?? (waiting ? t('advent.open') : content.news[0] ?? '')
+}
+
+function renderStatus(): void {
+  const el = $('status')
+  el.classList.toggle('online', !!status?.online)
+  el.classList.toggle('offline', !!status && !status.online)
+  $('status-text').textContent = !status
+    ? t('status.checking')
+    : status.online
+      ? `${t('status.online', { p: status.players, m: status.max })}  ·  ${t('status.ping', { ms: status.pingMs })}`
+      : t('status.offline')
+}
+
+async function refreshStatus(): Promise<void> {
+  status = await ml.status()
+  renderStatus()
+  setFriendOrnaments(status!.names)
+  renderFriends()
 }
 
 // ---------- friends ----------
 function renderFriends(): void {
+  if (!content) return
   const online = new Set(status?.names ?? [])
-  const all = [...new Set([...(status?.names ?? []), ...content.friends])].filter((n) => n !== account?.name)
-  $('friends-count').textContent = `Friends · ${online.size} online`
-  $('friends-list').innerHTML = all.length
-    ? all.map((n) => `<div class="friend${online.has(n) ? '' : ' off'}"><span class="head"><img src="${head(n, 30)}" alt=""></span><span class="name">${esc(n)}</span><span class="small">${online.has(n) ? 'Online' : 'Offline'}</span></div>`).join('')
-    : '<span class="muted">Add your friends to content.json</span>'
+  const mine = account?.name
+  const grid = $('friend-list')
+  if (cos.playersOk) {
+    const list = cos.players
+      .filter((p) => p.name !== mine)
+      .map((p) => ({ ...p, online: p.online || online.has(p.name) }))
+      .sort((a, b) => Number(b.online) - Number(a.online) || b.lastSeen - a.lastSeen)
+    $('friends-sub').textContent = t('friends.sub', { n: list.filter((p) => p.online).length, m: list.length })
+    grid.innerHTML = list.length ? list.map((p) => cardHtml(p)).join('') : `<p class="muted">${esc(t('friends.empty'))}</p>`
+  } else {
+    const names = [...new Set([...online, ...content.friends])].filter((n) => n !== mine)
+    names.sort((a, b) => Number(online.has(b)) - Number(online.has(a)))
+    $('friends-sub').textContent = t('friends.noApi')
+    grid.innerHTML = names.length
+      ? names.map((n) => cardHtml({ name: n, uuid: n, equipped: {}, online: online.has(n) })).join('')
+      : `<p class="muted">${esc(t('friends.empty'))}</p>`
+  }
   $('santa-note').textContent = content.secretSanta.note
 }
 
+// ---------- mods (read only: what the locked modpack contains) ----------
+async function renderMods(): Promise<void> {
+  const res: { ok: boolean; version?: string; minecraft?: string; loader?: string; mods: ModEntry[] } = await ml.modpack()
+  $('mods-sub').textContent =
+    res.ok && res.version ? `${t('mods.version', { v: res.version })}. ${t('mods.game', { mc: res.minecraft ?? mcVersion, f: res.loader ?? '' })}` : t('mods.offline')
+  $('mod-list').innerHTML = res.mods
+    .map((m) => {
+      const [cls, label] = m.ok === true ? ['ok', t('mods.match')] : m.ok === false ? ['bad', t('mods.changed')] : ['missing', t('mods.missing')]
+      return `<li><span class="mod-name">${esc(m.name)}</span><span class="mod-ver">${esc(m.version)}</span><span class="chip ${cls}">${esc(label)}</span></li>`
+    })
+    .join('')
+}
+$('btn-verify').onclick = async () => {
+  const btn = $<HTMLButtonElement>('btn-verify')
+  const note = $('verify-note')
+  btn.disabled = true
+  note.textContent = t('mods.checking')
+  const r: Result<{ removed: string[]; downloaded: string[]; packs: string[] }> = await ml.verifyModpack()
+  btn.disabled = false
+  if (r.ok) {
+    const n = r.data.removed.length + r.data.downloaded.length + r.data.packs.length
+    note.textContent = n ? t('mods.fixed', { n }) : t('mods.allGood')
+    if (!n) sfx.success()
+  } else {
+    sfx.error()
+    note.textContent = r.error
+  }
+  renderMods()
+}
+
+// ---------- game log ----------
+const logLines: string[] = []
+const logEl = $('log')
+const errorsOnly = $<HTMLInputElement>('log-errors')
+const isErr = (l: string) => /\b(error|exception|fatal|crash)/i.test(l)
+function lineHtml(l: string): string {
+  const cls = isErr(l) ? 'err' : /\bwarn/i.test(l) ? 'warn' : l.startsWith('[launcher]') ? 'ml' : ''
+  return cls ? `<span class="${cls}">${esc(l)}</span>\n` : `${esc(l)}\n`
+}
+function renderLog(): void {
+  const lines = errorsOnly.checked ? logLines.filter(isErr) : logLines
+  logEl.innerHTML = lines.length ? lines.map(lineHtml).join('') : `<span class="ml">${esc(t('log.empty'))}</span>`
+  scrollLog()
+}
+function scrollLog(): void { logEl.scrollTop = logEl.scrollHeight }
+ml.onLog((line: string) => {
+  if (!logLines.length) logEl.innerHTML = ''
+  logLines.push(line)
+  if (logLines.length > 3000) logLines.shift()
+  if (errorsOnly.checked && !isErr(line)) return
+  const near = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 40
+  logEl.insertAdjacentHTML('beforeend', lineHtml(line))
+  if (near) scrollLog()
+})
+errorsOnly.onchange = renderLog
+$('btn-copy-log').onclick = async () => {
+  await ml.copy(logLines.join('\n'))
+  toast(t('log.copied'))
+}
+$('btn-logs-folder').onclick = () => ml.openLogs()
+
+// ---------- play ----------
+function renderPlay(): void {
+  const btn = $<HTMLButtonElement>('btn-play')
+  btn.classList.toggle('busy', gameState === 'busy')
+  btn.classList.toggle('running', gameState === 'running')
+  btn.classList.toggle('signin', !account && gameState === 'idle')
+  btn.disabled = gameState !== 'idle'
+  $('play-label').textContent =
+    gameState === 'busy' ? lastStep || '…' : gameState === 'running' ? t('play.running') : account ? t('play') : t('play.signin')
+  if (gameState === 'idle') {
+    $('play-fill').style.width = '0'
+    const note = $('play-note')
+    if (!note.classList.contains('err')) note.textContent = t('play.version', { mc: mcVersion })
+  }
+}
+
+ml.onStep((s: LaunchStep) => {
+  lastStep = s.label
+  if (s.state === 'warn' || s.state === 'fail') {
+    $('play-note').textContent = s.label
+    $('play-note').classList.toggle('err', s.state === 'fail')
+  }
+  renderPlay()
+})
+ml.onProgress((p: number) => ($('play-fill').style.width = `${Math.max(0, Math.min(100, p))}%`))
+ml.onStarted(() => {
+  gameState = 'running'
+  sfx.success()
+  music.pauseForGame()
+  pauseSkin(true)
+  $('play-note').textContent = t('play.ready', { name: account?.name ?? '' })
+  renderPlay()
+})
+ml.onClosed((code: number | null) => {
+  gameState = 'idle'
+  music.resumeFromGame()
+  pauseSkin(view.dataset.page !== 'home')
+  renderPlay()
+  if (code !== 0 && code !== null) {
+    sfx.error()
+    $('crash-code').textContent = t('crash.code', { c: code })
+    $('crash-error').textContent = logLines.filter(isErr).slice(-1)[0] ?? ''
+    show('crash', true)
+  }
+})
+
+$('btn-play').onclick = async () => {
+  if (gameState !== 'idle') return
+  if (!account) {
+    sfx.click()
+    show('login', true)
+    return
+  }
+  sfx.play()
+  gameState = 'busy'
+  lastStep = ''
+  $('play-note').classList.remove('err')
+  $('play-note').textContent = t('play.version', { mc: mcVersion })
+  renderPlay()
+  const res = await ml.launch()
+  if (!res.ok) {
+    gameState = 'idle'
+    sfx.error()
+    $('play-note').textContent = `${t('launch.failed')}: ${res.error}`
+    $('play-note').classList.add('err')
+    renderPlay()
+  }
+}
+
+$('btn-crash-close').onclick = () => show('crash', false)
+$('btn-crash-log').onclick = () => {
+  show('crash', false)
+  openPage('log')
+}
+
+// ---------- music ----------
+const musicVol = $<HTMLInputElement>('music-volume')
+const musicVol2 = $<HTMLInputElement>('music-volume-2')
+music.onChange = () => {
+  const has = music.hasTracks
+  $('music').classList.toggle('empty', !has)
+  $('music-title').textContent = has ? music.title : t('music.none')
+  const btn = $('btn-music')
+  btn.classList.toggle('on', music.playing)
+  btn.querySelector('use')!.setAttribute('href', music.playing ? '#i-pause' : '#i-note')
+  const label = t(music.playing ? 'music.pause' : 'music.play')
+  btn.setAttribute('aria-label', label)
+  btn.title = label
+}
+$('btn-music').onclick = () => {
+  settings.music = !music.playing
+  music.toggle()
+  $<HTMLInputElement>('music-on').checked = settings.music
+  save()
+}
+$('btn-next').onclick = () => music.next()
+
 // ---------- settings ----------
+const weakPc = () => (navigator.hardwareConcurrency || 8) <= 4 || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4
+let worldOn = false
+let unmountWorld: (() => void) | null = null
+
+async function applyGraphics(): Promise<void> {
+  const fancy = settings.graphics === 'fancy' || (settings.graphics === 'auto' && !weakPc())
+  scene.setFancy(fancy)
+  app.classList.toggle('fast', !fancy)
+  const want = fancy && settings.world3d && !uiCfg.hide.includes('village')
+  if (want === worldOn) return
+  worldOn = want
+  if (want) {
+    // The 3D village is optional: if it fails to load, the painted scene stays as it is.
+    try {
+      const { mountWorld } = await import('./scene/world3d')
+      if (worldOn) unmountWorld = mountWorld(scene.worldSlot)
+    } catch (e) {
+      console.warn('3D village unavailable', e)
+    }
+  } else {
+    unmountWorld?.()
+    unmountWorld = null
+  }
+}
+
+function applySettings(): void {
+  setLang(settings.lang)
+  configureSfx(settings.sfx, settings.sfxVolume)
+  music.setVolume(settings.musicVolume)
+  applyGraphics()
+  renderSettings()
+}
+
 function renderSettings(): void {
   const ram = $<HTMLInputElement>('ram')
   ram.value = String(settings.ramMb)
   $('ram-out').textContent = `${(settings.ramMb / 1024).toFixed(1)} GB`
   $<HTMLInputElement>('close-on-launch').checked = settings.closeOnLaunch
-  $<HTMLInputElement>('snow-toggle').checked = settings.snow
-}
-function saveSettings(): void {
-  settings = {
-    ramMb: Number($<HTMLInputElement>('ram').value),
-    closeOnLaunch: $<HTMLInputElement>('close-on-launch').checked,
-    snow: $<HTMLInputElement>('snow-toggle').checked
+  $<HTMLInputElement>('world3d').checked = settings.world3d
+  $<HTMLInputElement>('sfx-on').checked = settings.sfx
+  $<HTMLInputElement>('music-on').checked = settings.music
+  $<HTMLInputElement>('sfx-volume').value = String(settings.sfxVolume)
+  musicVol.value = musicVol2.value = String(settings.musicVolume)
+  document.querySelectorAll<HTMLInputElement>('input[type=range]').forEach(fillRange)
+  for (const [group, value] of [['graphics', settings.graphics], ['lang', settings.lang]] as const) {
+    $(group).querySelectorAll<HTMLButtonElement>('[role=radio]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.value === value)))
   }
-  renderSettings()
-  ml.setSettings(settings)
 }
-;['ram', 'close-on-launch', 'snow-toggle'].forEach((id) => ($(id).oninput = saveSettings))
-$('btn-folder').onclick = () => ml.openFolder()
 
-// ---------- launch ----------
-const TIPS = ['Snowballs do 0 damage. Still worth it.', 'Gifts go under the spawn tree.', 'Be nice to the snow golems.']
-const steps = new Map<string, LaunchStep>()
-function renderSteps(): void {
-  $('steps').innerHTML = [...steps.values()].map((s) => `<li class="${s.state}">${esc(s.label)}</li>`).join('')
+let saveTimer = 0
+function save(): void {
+  clearTimeout(saveTimer)
+  saveTimer = window.setTimeout(() => ml.setSettings(settings), 250)
 }
-ml.onStep((s: LaunchStep) => { steps.set(s.id, s); renderSteps() })
-ml.onProgress((p: number) => { $('bar-fill').style.width = `${p}%` })
-ml.onStarted(() => {
-  $('launch-title').textContent = 'Have fun!'
-  $('bar-fill').style.width = '100%'
-  setTimeout(() => $('launching').classList.add('hidden'), 2500)
+
+function bindSetting(id: string, read: (el: HTMLInputElement) => void, after?: () => void): void {
+  const el = $<HTMLInputElement>(id)
+  el.addEventListener('input', () => {
+    read(el)
+    if (el.type === 'range') fillRange(el)
+    after?.()
+    save()
+  })
+}
+bindSetting('ram', (el) => (settings.ramMb = Number(el.value)), () => ($('ram-out').textContent = `${(settings.ramMb / 1024).toFixed(1)} GB`))
+bindSetting('close-on-launch', (el) => (settings.closeOnLaunch = el.checked))
+bindSetting('world3d', (el) => (settings.world3d = el.checked), applyGraphics)
+bindSetting('sfx-on', (el) => (settings.sfx = el.checked), () => configureSfx(settings.sfx, settings.sfxVolume))
+bindSetting('sfx-volume', (el) => (settings.sfxVolume = Number(el.value)), () => {
+  configureSfx(settings.sfx, settings.sfxVolume)
+  sfx.click()
 })
-ml.onClosed(() => { $<HTMLButtonElement>('btn-play').disabled = false; $('btn-play').textContent = 'PLAY' })
-
-$('btn-play').onclick = async () => {
-  if (!account) return showAccount(null)
-  const play = $<HTMLButtonElement>('btn-play')
-  play.disabled = true
-  play.textContent = 'PLAYING'
-  steps.clear()
-  renderSteps()
-  $('launch-title').textContent = 'Getting ready…'
-  $('launch-error').textContent = ''
-  $('btn-dismiss').classList.add('hidden')
-  $('bar-fill').style.width = '0'
-  $('tip').textContent = `Tip: ${TIPS[Math.floor(Math.random() * TIPS.length)]}`
-  $('launching').classList.remove('hidden')
-  const res = await ml.launch()
-  if (!res.ok) {
-    $('launch-title').textContent = "Couldn't start"
-    $('launch-error').textContent = res.error
-    $('btn-dismiss').classList.remove('hidden')
-    play.disabled = false
-    play.textContent = 'PLAY'
-  }
+bindSetting('music-on', (el) => (settings.music = el.checked), () => (settings.music ? music.start() : music.stop()))
+for (const el of [musicVol, musicVol2]) {
+  bindSetting(el.id, (x) => (settings.musicVolume = Number(x.value)), () => {
+    music.setVolume(settings.musicVolume)
+    musicVol.value = musicVol2.value = String(settings.musicVolume)
+    fillRange(musicVol)
+    fillRange(musicVol2)
+  })
 }
-$('btn-dismiss').onclick = () => $('launching').classList.add('hidden')
+for (const group of ['graphics', 'lang'] as const) {
+  $(group).querySelectorAll<HTMLButtonElement>('[role=radio]').forEach((b) => {
+    b.onclick = () => {
+      if (group === 'graphics') settings.graphics = b.dataset.value as Settings['graphics']
+      else settings.lang = b.dataset.value as Settings['lang']
+      applySettings()
+      renderLocalized()
+      save()
+    }
+  })
+}
 
-ml.onUpdate(() => $('update-toast').classList.remove('hidden'))
-$('btn-update').onclick = () => ml.installUpdate()
+function openSettings(): void {
+  closeDev()
+  show('settings', true)
+  $('btn-settings-done').focus()
+}
+function closeSettings(): void { show('settings', false) }
+$('btn-settings').onclick = () => ($('settings').hidden ? openSettings() : closeSettings())
+$('btn-settings-done').onclick = closeSettings
+
+// ---------- dev tools (YesDrip only) ----------
+function setUi(cfg: UiConfig, persist: boolean): void {
+  uiCfg = cfg
+  if (persist) saveLocalUi(cfg)
+  applyUi(cfg)
+  applyGraphics()
+  if (!cfg.tabs.includes(view.dataset.page ?? '')) openPage(cfg.tabs[0])
+}
+
+const devCtx: DevCtx = {
+  defaults: () => uiDefaults,
+  current: () => uiCfg,
+  set: setUi,
+  me: () => account?.name ?? '',
+  toast,
+  copy: (text) => ml.copy(text),
+  grant: async (player, caseId, count) => {
+    const r: Result<{ player: string }> = await ml.grant(player, caseId, count)
+    if (!r.ok) throw new Error(r.error)
+    refreshMe()
+    return `Gave ${count} ${L(caseById(caseId)?.name) || caseId} to ${r.data.player}`
+  },
+  give: async (player, item) => {
+    const r: Result<{ player: string }> = await ml.give(player, item)
+    if (!r.ok) throw new Error(r.error)
+    refreshMe()
+    return `Gave ${L(itemById(item)?.name) || item} to ${r.data.player}`
+  },
+  preview: (caseId) => {
+    const it = rollLocal(caseId)
+    if (it) playCase({ caseId, item: it.id, duplicate: false, preview: true })
+  },
+  eggs: {
+    'Arech Shoe': () => {
+      if (!$('logo').querySelector('.logo-shoe')) $('logo').click()
+    },
+    'Arech Driller': showDriller,
+    'Arech Moon': () => {
+      openPage('home')
+      showMoon()
+    },
+    'Lumen Math': () => {
+      openPage('home')
+      showLumen()
+    }
+  },
+  close: () => closeDev()
+}
+function openDev(): void {
+  if (!isDev(account?.name)) return
+  closeSettings()
+  renderDev(devCtx)
+  show('devtools', true)
+  $('btn-dev-done').focus()
+}
+function closeDev(): void { show('devtools', false) }
+$('btn-dev').onclick = () => ($('devtools').hidden ? openDev() : closeDev())
+$('btn-dev-done').onclick = closeDev
+
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return
+  if (document.querySelector('.case-overlay')) return
+  if (!$('settings').hidden) closeSettings()
+  else if (!$('devtools').hidden) closeDev()
+  else if (!$('profile-pop').hidden) toggleProfile(false)
+  else if (!$('crash').hidden) show('crash', false)
+})
+
+// ---------- updates ----------
+ml.onUpdateDownloading((v: string) => toast(t('update.downloading', { v })))
+ml.onUpdate((v: string) =>
+  toast(t('update.ready', { v }), {
+    label: t('update.restart'),
+    run: async () => {
+      const r: { ok: boolean } = await ml.installUpdate()
+      if (!r?.ok) toast(t('update.busy'))
+    }
+  })
+)
+
+/** While McLauncher stays open, pick up new news, advent events, modpack and items without a restart. */
+async function refreshContent(): Promise<void> {
+  content = await ml.content()
+  uiDefaults = normalizeUi(content.ui)
+  if (!localUi()) setUi(uiDefaults, false)
+  await refreshCatalog()
+  renderMods()
+  refreshMe()
+  refreshPlayers()
+}
+
+// ---------- text that depends on the language ----------
+function renderLocalized(): void {
+  renderCountdown()
+  renderStatus()
+  renderCosmetics()
+  renderPlay()
+  renderLog()
+  renderMods()
+  renderSecretCount()
+  music.onChange()
+  $('profile-name').textContent = account ? account.name : t('account.none')
+}
 
 // ---------- start ----------
 async function init(): Promise<void> {
   const cfg = await ml.config()
-  $('server-name').textContent = cfg.serverName
+  christmas = cfg.christmas
+  mcVersion = cfg.minecraft
   $('hero-title').textContent = cfg.serverName
-  $('version-line').textContent = `${cfg.minecraft} · Fabric ${cfg.fabricLoader} · McLauncher ${cfg.version}`
-  countdown(cfg.christmas)
   settings = await ml.getSettings()
-  renderSettings()
   content = await ml.content()
-  renderHome()
-  renderAdvent()
-  renderFriends()
+  uiDefaults = normalizeUi(content.ui)
+  uiCfg = normalizeUi(localUi() ?? content.ui)
+  applyUi(uiCfg)
+  applySettings()
+  await refreshCatalog()
+  initEggs({ toast, setCash: (on) => scene.setCash(on) })
+  openPage(uiCfg.tabs[0])
+  renderLocalized()
+  logLines.push(...((await ml.getLog()) as string[]))
+  renderLog()
   showAccount(await ml.restore())
   refreshStatus()
+  refreshPlayers()
   setInterval(refreshStatus, 30_000)
+  setInterval(renderCountdown, 60_000)
+  setInterval(refreshContent, (cfg.updateCheckMinutes ?? 10) * 60_000)
+  const tracks: Track[] = await ml.music()
+  music.load(tracks)
+  if (settings.music) music.start()
 }
 init()
+
+// Used by the dev screenshot hook (MCL_SCREENSHOT_JS) to preview states.
+Object.assign(window, { __ml: { showAccount, openPage, toast, cos, renderCosmetics, playCase, openDev } })

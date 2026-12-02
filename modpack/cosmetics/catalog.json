@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "rarities": [
+    { "id": "common", "name": { "en": "Common", "es": "Común" }, "color": "#b9c6dc" },
+    { "id": "uncommon", "name": { "en": "Uncommon", "es": "Poco común" }, "color": "#5fcf6a" },
+    { "id": "rare", "name": { "en": "Rare", "es": "Raro" }, "color": "#4da3ff" },
+    { "id": "epic", "name": { "en": "Epic", "es": "Épico" }, "color": "#b06bff" },
+    { "id": "legendary", "name": { "en": "Legendary", "es": "Legendario" }, "color": "#ffc23d" }
+  ],
+  "cases": [
+    {
+      "id": "snow",
+      "name": { "en": "Snow Case", "es": "Caja de Nieve" },
+      "when": "weekday",
+      "colors": ["#dfe9f7", "#8fa6c8"],
+      "odds": { "common": 62, "uncommon": 28, "rare": 9, "epic": 1, "legendary": 0 }
+    },
+    {
+      "id": "frost",
+      "name": { "en": "Frost Case", "es": "Caja de Escarcha" },
+      "when": "saturday",
+      "colors": ["#9fe3ff", "#2f7fc2"],
+      "odds": { "common": 25, "uncommon": 45, "rare": 25, "epic": 5, "legendary": 0 }
+    },
+    {
+      "id": "star",
+      "name": { "en": "Star Case", "es": "Caja Estrella" },
+      "when": "sunday",
+      "colors": ["#d9b8ff", "#6b3fc2"],
+      "odds": { "common": 0, "uncommon": 20, "rare": 50, "epic": 26, "legendary": 4 }
+    },
+    {
+      "id": "aurora",
+      "name": { "en": "Aurora Case", "es": "Caja Aurora" },
+      "when": "special",
+      "colors": ["#ffe08a", "#d6762e"],
+      "odds": { "common": 0, "uncommon": 0, "rare": 20, "epic": 50, "legendary": 30 }
+    }
+  ],
+  "specialDays": ["12-24", "12-25", "12-31", "01-01"],
+  "items": [
+    { "id": "cape_candy", "type": "cape", "rarity": "common", "name": { "en": "Candy Cane", "es": "Bastón de Caramelo" }, "texture": "capes/candy.png" },
+    { "id": "cape_pine", "type": "cape", "rarity": "common", "name": { "en": "Pine Forest", "es": "Pinar" }, "texture": "capes/pine.png" },
+    { "id": "cape_snowfall", "type": "cape", "rarity": "common", "name": { "en": "Snowfall", "es": "Nevada" }, "texture": "capes/snowfall.png" },
+    { "id": "cape_holly", "type": "cape", "rarity": "common", "name": { "en": "Holly", "es": "Acebo" }, "texture": "capes/holly.png" },
+    { "id": "cape_gingerbread", "type": "cape", "rarity": "uncommon", "name": { "en": "Gingerbread", "es": "Jengibre" }, "texture": "capes/gingerbread.png" },
+    { "id": "cape_sweater", "type": "cape", "rarity": "uncommon", "name": { "en": "Ugly Sweater", "es": "Jersey Navideño" }, "texture": "capes/sweater.png" },
+    { "id": "cape_crystal", "type": "cape", "rarity": "uncommon", "name": { "en": "Ice Crystal", "es": "Cristal de Hielo" }, "texture": "capes/crystal.png" },
+    { "id": "cape_wrapped", "type": "cape", "rarity": "uncommon", "name": { "en": "Wrapped Gift", "es": "Regalo Envuelto" }, "texture": "capes/wrapped.png" },
+    { "id": "cape_northern", "type": "cape", "rarity": "rare", "name": { "en": "Northern Lights", "es": "Luces del Norte" }, "texture": "capes/northern.png" },
+    { "id": "cape_fireplace", "type": "cape", "rarity": "rare", "name": { "en": "Fireplace", "es": "Chimenea" }, "texture": "capes/fireplace.png" },
+    { "id": "cape_village", "type": "cape", "rarity": "rare", "name": { "en": "Night Village", "es": "Pueblo de Noche" }, "texture": "capes/village.png" },
+    { "id": "cape_creeper", "type": "cape", "rarity": "rare", "name": { "en": "Santa Creeper", "es": "Creeper Noel" }, "texture": "capes/creeper.png" },
+    { "id": "cape_sleigh", "type": "cape", "rarity": "epic", "name": { "en": "Santa's Sleigh", "es": "Trineo de Papá Noel" }, "texture": "capes/sleigh.png" },
+    { "id": "cape_frozen", "type": "cape", "rarity": "epic", "name": { "en": "Frozen Crest", "es": "Escudo Helado" }, "texture": "capes/frozen.png" },
+    { "id": "cape_lgs", "type": "cape", "rarity": "epic", "name": { "en": "La Gran Serie", "es": "La Gran Serie" }, "texture": "capes/lgs.png" },
+    { "id": "cape_lumen", "type": "cape", "rarity": "legendary", "name": { "en": "Lumen Math", "es": "Lumen Math" }, "texture": "capes/lumen.png" },
+    { "id": "cape_star", "type": "cape", "rarity": "legendary", "name": { "en": "Golden Star", "es": "Estrella Dorada" }, "texture": "capes/star.png" },
+    { "id": "cape_arech", "type": "cape", "rarity": "legendary", "name": { "en": "Arech Shoe", "es": "Arech Zapato" }, "texture": "capes/arech.png" },
+
+    { "id": "cape_custom_1", "type": "cape", "rarity": "rare", "enabled": false, "name": { "en": "YesDrip's Cape 1", "es": "Capa de YesDrip 1" }, "texture": "capes/custom-1.png" },
+    { "id": "cape_custom_2", "type": "cape", "rarity": "rare", "enabled": false, "name": { "en": "YesDrip's Cape 2", "es": "Capa de YesDrip 2" }, "texture": "capes/custom-2.png" },
+    { "id": "cape_custom_3", "type": "cape", "rarity": "epic", "enabled": false, "name": { "en": "YesDrip's Cape 3", "es": "Capa de YesDrip 3" }, "texture": "capes/custom-3.png" },
+    { "id": "cape_custom_4", "type": "cape", "rarity": "epic", "enabled": false, "name": { "en": "YesDrip's Cape 4", "es": "Capa de YesDrip 4" }, "texture": "capes/custom-4.png" },
+    { "id": "cape_custom_5", "type": "cape", "rarity": "legendary", "enabled": false, "name": { "en": "YesDrip's Cape 5", "es": "Capa de YesDrip 5" }, "texture": "capes/custom-5.png" },
+
+    { "id": "hat_santa", "type": "hat", "rarity": "common", "name": { "en": "Santa Hat", "es": "Gorro de Papá Noel" }, "model": "hats/santa.json" },
+    { "id": "hat_beanie", "type": "hat", "rarity": "common", "name": { "en": "Pom Beanie", "es": "Gorro de Lana" }, "model": "hats/beanie.json" },
+    { "id": "hat_elf", "type": "hat", "rarity": "uncommon", "name": { "en": "Elf Hat", "es": "Gorro de Elfo" }, "model": "hats/elf.json" },
+    { "id": "hat_wreath", "type": "hat", "rarity": "uncommon", "name": { "en": "Holly Wreath", "es": "Corona de Acebo" }, "model": "hats/wreath.json" },
+    { "id": "hat_antlers", "type": "hat", "rarity": "rare", "name": { "en": "Reindeer Antlers", "es": "Cuernos de Reno" }, "model": "hats/antlers.json" },
+    { "id": "hat_tophat", "type": "hat", "rarity": "rare", "name": { "en": "Snowman Top Hat", "es": "Chistera de Muñeco" }, "model": "hats/tophat.json" },
+    { "id": "hat_halo", "type": "hat", "rarity": "epic", "name": { "en": "Star Halo", "es": "Halo de Estrellas" }, "model": "hats/halo.json" },
+    { "id": "hat_crown", "type": "hat", "rarity": "legendary", "name": { "en": "Winter Crown", "es": "Corona de Invierno" }, "model": "hats/crown.json" },
+
+    { "id": "name_frost", "type": "name", "rarity": "common", "name": { "en": "Frost Blue", "es": "Azul Escarcha" }, "colors": ["#9fd3ff"] },
+    { "id": "name_holly", "type": "name", "rarity": "common", "name": { "en": "Holly Red", "es": "Rojo Acebo" }, "colors": ["#ff6b74"] },
+    { "id": "name_pine", "type": "name", "rarity": "uncommon", "name": { "en": "Pine Green", "es": "Verde Pino" }, "colors": ["#6fe07a"] },
+    { "id": "name_ginger", "type": "name", "rarity": "uncommon", "name": { "en": "Gingerbread", "es": "Jengibre" }, "colors": ["#f0b878", "#c9773a"] },
+    { "id": "name_candy", "type": "name", "rarity": "rare", "name": { "en": "Candy Cane", "es": "Bastón de Caramelo" }, "colors": ["#ff4d5a", "#ffffff", "#ff4d5a", "#ffffff"] },
+    { "id": "name_aurora", "type": "name", "rarity": "epic", "name": { "en": "Aurora", "es": "Aurora" }, "colors": ["#7cffc4", "#5fb4ff", "#b07bff", "#ff7ad9"] },
+    { "id": "name_gold", "type": "name", "rarity": "legendary", "name": { "en": "Pure Gold", "es": "Oro Puro" }, "colors": ["#fff1b8", "#ffc23d", "#e88a1a", "#ffc23d"] },
+
+    { "id": "trail_snow", "type": "trail", "rarity": "uncommon", "name": { "en": "Snowflakes", "es": "Copos" }, "particle": "SNOWFLAKE", "colors": ["#ffffff"] },
+    { "id": "trail_embers", "type": "trail", "rarity": "rare", "name": { "en": "Embers", "es": "Brasas" }, "particle": "SMALL_FLAME", "colors": ["#ffb347"] },
+    { "id": "trail_sparkle", "type": "trail", "rarity": "rare", "name": { "en": "Sparkles", "es": "Destellos" }, "particle": "WAX_ON", "colors": ["#fff3c4"] },
+    { "id": "trail_candy", "type": "trail", "rarity": "epic", "name": { "en": "Candy Dust", "es": "Polvo de Caramelo" }, "particle": "DUST", "colors": ["#ff4d5a", "#ffffff"] },
+    { "id": "trail_notes", "type": "trail", "rarity": "epic", "name": { "en": "Carols", "es": "Villancicos" }, "particle": "NOTE", "colors": ["#7cff6b"] },
+    { "id": "trail_stars", "type": "trail", "rarity": "legendary", "name": { "en": "Falling Stars", "es": "Estrellas Fugaces" }, "particle": "ELECTRIC_SPARK", "colors": ["#ffd76a", "#ffffff"] },
+
+    { "id": "card_frosted", "type": "card", "rarity": "common", "name": { "en": "Frosted Glass", "es": "Cristal Escarchado" }, "card": { "colors": ["#2a4478", "#9fd3ff"], "pattern": "snow", "accent": "#dff0ff" } },
+    { "id": "card_pines", "type": "card", "rarity": "common", "name": { "en": "Pine Night", "es": "Noche de Pinos" }, "card": { "colors": ["#0d2b22", "#1f5a3e"], "pattern": "pines", "accent": "#8fdc6a" } },
+    { "id": "card_fireside", "type": "card", "rarity": "uncommon", "name": { "en": "Fireside", "es": "Junto al Fuego" }, "card": { "colors": ["#3a1408", "#d9622b"], "pattern": "embers", "accent": "#ffc45c" } },
+    { "id": "card_candy", "type": "card", "rarity": "uncommon", "name": { "en": "Candy Stripes", "es": "Rayas de Caramelo" }, "card": { "colors": ["#c8323c", "#ff8a92"], "pattern": "stripes", "accent": "#ffffff" } },
+    { "id": "card_village", "type": "card", "rarity": "rare", "name": { "en": "Night Village", "es": "Pueblo de Noche" }, "card": { "colors": ["#0b1630", "#2a4478"], "pattern": "village", "accent": "#ffd36b" } },
+    { "id": "card_aurora", "type": "card", "rarity": "epic", "name": { "en": "Aurora", "es": "Aurora" }, "card": { "colors": ["#071226", "#1b6b5a"], "pattern": "aurora", "accent": "#7cffc4" } },
+    { "id": "card_golden", "type": "card", "rarity": "legendary", "name": { "en": "Golden Hour", "es": "Hora Dorada" }, "card": { "colors": ["#3a2205", "#ffb52e"], "pattern": "sparkle", "accent": "#fff1b8" } }
+  ]
+}

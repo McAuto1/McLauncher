@@ -1,0 +1,227 @@
+/* The winter night behind the pages: sky, landscape, tree, player, particles, lights, frost. */
+
+.scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+  background: linear-gradient(180deg, #050b1c 0%, #0b1834 38%, #1a2c55 70%, #2b3f6b 100%);
+  transition: filter var(--t-slow) var(--ease-out);
+  --tree-h: min(84cqh, 600px);
+  --tree-x: 55cqw;
+}
+
+/* Other tabs push the scene back so text on panels stays readable. */
+.view:not([data-page='home']) .scene {
+  filter: brightness(0.42) saturate(0.8) blur(3px);
+}
+
+/* ---------- Sky ---------- */
+.sky {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(1.5px 1.5px at 8% 12%, #fff 60%, transparent 61%),
+    radial-gradient(1px 1px at 17% 31%, #dfe9ff 60%, transparent 61%),
+    radial-gradient(1.5px 1.5px at 26% 8%, #fff 60%, transparent 61%),
+    radial-gradient(1px 1px at 37% 22%, #cfe0ff 60%, transparent 61%),
+    radial-gradient(1px 1px at 44% 6%, #fff 60%, transparent 61%),
+    radial-gradient(1.5px 1.5px at 58% 17%, #fff 60%, transparent 61%),
+    radial-gradient(1px 1px at 66% 29%, #dfe9ff 60%, transparent 61%),
+    radial-gradient(1px 1px at 73% 9%, #fff 60%, transparent 61%),
+    radial-gradient(1.5px 1.5px at 88% 24%, #fff 60%, transparent 61%),
+    radial-gradient(1px 1px at 94% 5%, #cfe0ff 60%, transparent 61%),
+    radial-gradient(1px 1px at 52% 34%, #fff 60%, transparent 61%),
+    radial-gradient(1px 1px at 12% 40%, #dfe9ff 60%, transparent 61%),
+    radial-gradient(ellipse 70% 45% at 70% 8%, rgb(120 150 220 / 0.18), transparent 70%);
+  animation: stars 9s ease-in-out infinite alternate;
+}
+@keyframes stars { from { opacity: 0.75 } to { opacity: 1 } }
+
+.moon {
+  position: absolute;
+  top: 9%;
+  right: 13%;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 36%, #fffdf3 0%, #f3ecd6 55%, #d9d0b5 100%);
+  box-shadow: 0 0 40px 10px rgb(255 248 220 / 0.22), 0 0 140px 50px rgb(180 200 255 / 0.12);
+}
+.moon::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 62% 60%, rgb(160 150 120 / 0.25) 0 9%, transparent 10%),
+    radial-gradient(circle at 35% 70%, rgb(160 150 120 / 0.2) 0 6%, transparent 7%),
+    radial-gradient(circle at 70% 30%, rgb(160 150 120 / 0.18) 0 5%, transparent 6%);
+}
+
+/* ---------- Parallax layers ---------- */
+.layer {
+  position: absolute;
+  inset: -28px;
+  width: calc(100% + 56px);
+  height: calc(100% + 56px);
+  will-change: transform;
+}
+svg.layer { display: block; }
+.world-slot { pointer-events: none; }
+/* The 3D village sits behind the big tree, centered on it, low on the horizon. */
+.world-slot .world {
+  position: absolute;
+  --world-w: min(60cqw, 820px);
+  width: var(--world-w);
+  height: calc(var(--world-w) * 0.5);
+  left: calc(28px + var(--tree-x) - var(--world-w) / 2);
+  bottom: calc(28px + 26cqh);
+  opacity: 0.85;
+}
+
+/* Fireplace light pooling from the bottom-left corner. */
+.fireglow {
+  position: absolute;
+  left: -18%;
+  bottom: -30%;
+  width: 70%;
+  height: 80%;
+  background: radial-gradient(closest-side, rgb(255 150 60 / 0.42), rgb(255 110 40 / 0.16) 55%, transparent);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  transition: opacity 120ms linear, transform 120ms linear;
+}
+
+/* ---------- Tree ---------- */
+.tree-wrap { pointer-events: none; }
+.tree {
+  position: absolute;
+  bottom: calc(28px + 3cqh);
+  left: calc(28px + var(--tree-x) - var(--tree-h) * 0.355);
+  height: var(--tree-h);
+  width: auto;
+  overflow: visible;
+  pointer-events: auto;
+  filter: drop-shadow(0 18px 30px rgb(0 0 0 / 0.45));
+}
+.tree .tl { animation: twinkle var(--t, 3s) ease-in-out var(--d, 0s) infinite alternate; }
+@keyframes twinkle {
+  0% { opacity: 1 }
+  45% { opacity: 0.95 }
+  100% { opacity: 0.3 }
+}
+.tree .rays { animation: spin 60s linear infinite; transform-origin: 0 0; }
+@keyframes spin { to { transform: rotate(360deg) } }
+.tree .tree-halo { animation: breathe 6s ease-in-out infinite alternate; }
+@keyframes breathe { from { opacity: 0.16 } to { opacity: 0.28 } }
+
+.tree .friend { cursor: pointer; outline: none; }
+.tree .swing {
+  transform-origin: 0 -24px;
+  animation: swing 4.5s ease-in-out var(--d, 0s) infinite alternate;
+  transition: transform var(--t-med) var(--ease-out);
+}
+@keyframes swing { from { transform: rotate(-5deg) } to { transform: rotate(5deg) } }
+.tree .friend:hover .swing,
+.tree .friend:focus-visible .swing { animation-play-state: paused; transform: scale(1.25); }
+.tree .friend:focus-visible circle:first-of-type { stroke: var(--focus); stroke-width: 2; }
+
+.ornament-tip {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: var(--s-1) var(--s-2);
+  border-radius: var(--r-sm);
+  background: var(--surface-strong);
+  border: 1px solid var(--border-strong);
+  font-size: var(--fs-13);
+  font-weight: 700;
+  line-height: var(--lh-caption);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* ---------- Player ---------- */
+.player-wrap { pointer-events: none; }
+.player-wrap .skin-canvas {
+  position: absolute;
+  bottom: calc(28px + 2cqh);
+  left: calc(28px + var(--tree-x) + var(--tree-h) * 0.24);
+  height: min(56cqh, 320px) !important;
+  width: auto !important;
+  aspect-ratio: 220 / 320;
+  pointer-events: auto;
+  cursor: grab;
+  filter: drop-shadow(0 12px 18px rgb(0 0 0 / 0.5));
+}
+.player-wrap .skin-canvas:active { cursor: grabbing; }
+
+/* ---------- Particles ---------- */
+.scene canvas.snow,
+.scene canvas.embers {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.scene canvas.embers { mix-blend-mode: screen; }
+
+/* ---------- String lights ---------- */
+.lights-host {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 96px;
+  pointer-events: none;
+  z-index: 2;
+}
+.lights { display: block; overflow: visible; }
+.lights .bulb .glass,
+.lights .bulb .halo { animation: chase 4s steps(1, end) infinite; }
+.lights .chase-1 .glass, .lights .chase-1 .halo { animation-delay: -1s; }
+.lights .chase-2 .glass, .lights .chase-2 .halo { animation-delay: -2s; }
+.lights .chase-3 .glass, .lights .chase-3 .halo { animation-delay: -3s; }
+@keyframes chase {
+  0% { opacity: 1 }
+  25% { opacity: 0.55 }
+  50% { opacity: 1 }
+  75% { opacity: 0.85 }
+}
+.view:not([data-page='home']) .lights-host { opacity: 0.6; }
+
+/* ---------- Frost ---------- */
+.frost-host {
+  position: fixed;
+  inset: var(--titlebar-h) 0 0 0;
+  pointer-events: none;
+  z-index: 40;
+}
+.frost {
+  position: absolute;
+  width: clamp(150px, 20vw, 280px);
+  height: auto;
+  aspect-ratio: 1;
+}
+.frost-tl { top: 0; left: 0; width: clamp(110px, 13vw, 190px); opacity: 0.7; }
+.frost-tr { top: 0; right: 0; width: clamp(120px, 15vw, 210px); }
+.frost-bl { bottom: 0; left: var(--rail-w); width: clamp(100px, 11vw, 160px); opacity: 0.75; } /* clear of the rail buttons */
+.frost-br { bottom: 0; right: 0; }
+
+/* ---------- Fast graphics ---------- */
+.scene.fast .tree .tl,
+.scene.fast .tree .rays,
+.scene.fast .tree .swing,
+.scene.fast .sky { animation: none; }
+.scene.fast .tree { filter: none; }
+.scene.fast .fireglow { mix-blend-mode: normal; }
+.app.fast .lights .bulb .glass,
+.app.fast .lights .bulb .halo { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tree .tl, .tree .rays, .tree .swing, .tree .tree-halo, .sky,
+  .lights .bulb .glass, .lights .bulb .halo { animation: none; }
+  .layer { will-change: auto; }
+}

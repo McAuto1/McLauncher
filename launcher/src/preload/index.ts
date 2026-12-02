@@ -6,6 +6,7 @@ const on = (channel: string) => (cb: (data: any) => void) => {
 
 const api = {
   minimize: () => ipcRenderer.invoke('win:minimize'),
+  maximize: () => ipcRenderer.invoke('win:maximize'),
   close: () => ipcRenderer.invoke('win:close'),
   config: () => ipcRenderer.invoke('config'),
   restore: () => ipcRenderer.invoke('account:restore'),
@@ -13,16 +14,33 @@ const api = {
   logout: () => ipcRenderer.invoke('account:logout'),
   status: () => ipcRenderer.invoke('server:status'),
   content: () => ipcRenderer.invoke('content'),
+  modpack: () => ipcRenderer.invoke('modpack:list'),
+  verifyModpack: () => ipcRenderer.invoke('modpack:verify'),
+  catalog: () => ipcRenderer.invoke('cosmetics:catalog'),
+  apiPing: () => ipcRenderer.invoke('api:ping'),
+  me: () => ipcRenderer.invoke('api:me'),
+  players: () => ipcRenderer.invoke('api:players'),
+  openCase: (req: { door: string } | { bonus: string }) => ipcRenderer.invoke('api:open', req),
+  equip: (slot: string, item: string | null) => ipcRenderer.invoke('api:equip', slot, item),
+  grant: (player: string, caseId: string, count: number) => ipcRenderer.invoke('api:grant', player, caseId, count),
+  give: (player: string, item: string) => ipcRenderer.invoke('api:give', player, item),
+  copy: (text: string) => ipcRenderer.invoke('clipboard:write', text),
+  music: () => ipcRenderer.invoke('music:list'),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (s: unknown) => ipcRenderer.invoke('settings:set', s),
   openFolder: () => ipcRenderer.invoke('folder:open'),
+  openLogs: () => ipcRenderer.invoke('folder:logs'),
+  getLog: () => ipcRenderer.invoke('log:get'),
   launch: () => ipcRenderer.invoke('game:launch'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
   onStep: on('launch:step'),
   onProgress: on('launch:progress'),
   onStarted: on('launch:started'),
   onClosed: on('launch:closed'),
-  onUpdate: on('update:ready')
+  onLog: on('game:log'),
+  onUpdate: on('update:ready'),
+  onUpdateDownloading: on('update:downloading'),
+  onMaximized: on('win:maximized')
 }
 
 contextBridge.exposeInMainWorld('ml', api)

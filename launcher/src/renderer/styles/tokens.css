@@ -1,0 +1,134 @@
+/*
+  McLauncher design tokens. See DESIGN.md for the reasoning and usage rules.
+  One dark theme only: a snowy night lit by warm lamps.
+*/
+:root {
+  color-scheme: dark;
+
+  /* ---- Color: base ---- */
+  --midnight-950: #060d1f;
+  --midnight-900: #0b1630;   /* app background */
+  --midnight-850: #0f1c3b;
+  --midnight-800: #13234a;   /* raised surfaces */
+  --midnight-700: #1c3160;
+  --midnight-600: #2a4478;
+
+  --snow-50: #eef3fb;        /* primary text */
+  --snow-200: #b9c6dc;       /* secondary text (7.9:1 on midnight-900) */
+  --snow-400: #8193b2;       /* muted text (4.6:1 on midnight-900) */
+  --snow-600: #52648a;       /* borders that need to be seen */
+
+  /* ---- Color: accents ---- */
+  --lantern-300: #ffd98f;
+  --lantern-400: #ffc45c;    /* warm glow, focus, active tab */
+  --lantern-600: #d99a2b;
+  --holly-400: #e0505a;
+  --holly-500: #c8323c;      /* Christmas red: errors, the hat */
+  --holly-700: #8e1f29;
+  --creeper-300: #8fdc6a;
+  --creeper-500: #4caf3f;    /* Minecraft green: online, PLAY */
+  --creeper-700: #2f7a26;
+  --creeper-900: #1d4e18;
+  --frost-300: #9fd3ff;      /* cold light: frost, links, info */
+
+  /* ---- Color: roles ---- */
+  --bg: var(--midnight-900);
+  --surface: rgb(13 26 56 / 0.74);
+  --surface-strong: rgb(10 20 44 / 0.9);
+  --surface-hover: rgb(159 211 255 / 0.08);
+  --border: rgb(159 211 255 / 0.14);
+  --border-strong: rgb(159 211 255 / 0.28);
+  --text: var(--snow-50);
+  --text-2: var(--snow-200);
+  --text-3: var(--snow-400);
+  --accent: var(--lantern-400);
+  --ok: var(--creeper-300);
+  --danger: var(--holly-400);
+  --focus: var(--lantern-400);
+
+  /* ---- Type ---- */
+  --font-display: 'Fraunces Variable', 'Georgia', serif;
+  --font-body: 'Nunito Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-pixel: 'Press Start 2P', monospace;
+
+  /* Scale: 1.2 (minor third) from 15px, rounded to whole pixels. */
+  --fs-12: 12px;  /* fine print, tooltips */
+  --fs-13: 13px;  /* captions, meta */
+  --fs-15: 15px;  /* body, controls */
+  --fs-18: 18px;  /* lead text, card titles */
+  --fs-21: 21px;  /* small section titles */
+  --fs-24: 24px;  /* panel titles */
+  --fs-30: 30px;  /* dialog titles */
+  --fs-36: 36px;  /* hero title, compact */
+  --fs-48: 48px;  /* hero title */
+  --fs-60: 60px;  /* hero title, wide windows */
+
+  /* Line heights are multiples of the 4px baseline at their size. */
+  --lh-tight: 1.05;   /* display */
+  --lh-title: 1.2;
+  --lh-body: 1.6;     /* 15px -> 24px */
+  --lh-caption: 1.54; /* 13px -> 20px */
+
+  --tracking-display: -0.015em;
+  --tracking-pixel: 0.06em;
+
+  /* ---- Space: 4px baseline ---- */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-12: 48px;
+  --s-16: 64px;
+
+  /* ---- Layout grid ---- */
+  --titlebar-h: 36px;
+  --rail-w: 76px;
+  --tabs-h: 52px;
+  --playbar-h: 84px;
+  --gutter: var(--s-8);
+  --panel-max: 1040px;
+
+  /* ---- Shape and depth ---- */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --blur: 16px;
+  --shadow-panel: 0 24px 60px -20px rgb(0 0 0 / 0.65), 0 0 0 1px var(--border);
+  --glow-warm: 0 0 24px rgb(255 196 92 / 0.35);
+
+  /* ---- Motion ---- */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --t-fast: 120ms;
+  --t-med: 240ms;
+  --t-slow: 480ms;
+}
+
+/* Compact windows (near the 900px minimum). */
+@media (max-width: 1059px) {
+  :root {
+    --rail-w: 64px;
+    --tabs-h: 48px;
+    --playbar-h: 76px;
+    --gutter: var(--s-6);
+  }
+}
+
+/* Wide windows and maximized on large screens. */
+@media (min-width: 1440px) {
+  :root {
+    --gutter: var(--s-12);
+    --panel-max: 1180px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-fast: 0ms;
+    --t-med: 0ms;
+    --t-slow: 0ms;
+  }
+}

@@ -33,9 +33,23 @@ async function loadRefresh(): Promise<string | null> {
   }
 }
 
-function toAccount(mc: Minecraft): Account {
+/** Skin as a data URL so the renderer never has to reach Mojang's texture server itself. */
+async function skinDataUrl(mc: Minecraft): Promise<{ skin?: string; slim?: boolean }> {
+  const active = mc.profile?.skins?.find((s) => s.state === 'ACTIVE') ?? mc.profile?.skins?.[0]
+  if (!active) return {}
+  try {
+    const res = await fetch(active.url)
+    if (!res.ok) return {}
+    const b64 = Buffer.from(await res.arrayBuffer()).toString('base64')
+    return { skin: `data:image/png;base64,${b64}`, slim: active.variant === 'SLIM' }
+  } catch {
+    return {}
+  }
+}
+
+async function toAccount(mc: Minecraft): Promise<Account> {
   if (!mc.profile) throw new Error('This Microsoft account does not own Minecraft Java Edition.')
-  return { name: mc.profile.name, uuid: mc.profile.id }
+  return { name: mc.profile.name, uuid: mc.profile.id, ...(await skinDataUrl(mc)) }
 }
 
 export async function login(): Promise<Account> {

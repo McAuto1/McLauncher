@@ -3,13 +3,14 @@
   "id": "mclauncher-companion",
   "version": "${version}",
   "name": "McLauncher Companion",
-  "description": "Tells the La Gran Serie server that you joined with McLauncher.",
+  "description": "Proves to La Gran Serie that you joined with McLauncher, and shows everyone's McLauncher capes, hats and name colors.",
   "authors": ["McAuto"],
   "license": "All-Rights-Reserved",
   "environment": "client",
   "entrypoints": {
     "client": ["com.mcauto.mclauncher.Companion"]
   },
+  "mixins": ["mclauncher.mixins.json"],
   "depends": {
     "fabricloader": ">=0.20.0",
     "minecraft": "~26.3",

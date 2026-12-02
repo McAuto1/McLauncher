@@ -6,8 +6,9 @@ import { CONFIG, type LaunchStep, type Settings } from '../shared/config'
 import { session } from './auth'
 import { ensureJava, javaComponent } from './java'
 import { syncModpack } from './modpack'
-import { writeTicket } from './ticket'
-import { exists, getJson } from './net'
+import { clearTicket, sanitizeOptions, writeTicket } from './ticket'
+import { apiTicket } from './api'
+import { getJson } from './net'
 
 export const rootDir = () => join(app.getPath('appData'), '.mclauncher')
 
@@ -20,15 +21,13 @@ async function ensureFabric(root: string, mc: string, loader: string): Promise<s
     `https://meta.fabricmc.net/v2/versions/loader/${mc}/${loader}/profile/json`
   )
   const dir = join(root, 'versions', profile.id)
-  const file = join(dir, `${profile.id}.json`)
-  if (!(await exists(file))) {
-    await mkdir(dir, { recursive: true })
-    await writeFile(file, JSON.stringify(profile))
-  }
+  // Always rewrite it, so nobody can sneak extra JVM arguments (like a Java agent) into it.
+  await mkdir(dir, { recursive: true })
+  await writeFile(join(dir, `${profile.id}.json`), JSON.stringify(profile))
   return profile.id
 }
 
-export async function launch(settings: Settings, report: Report, progress: Progress): Promise<Client> {
+export async function launch(settings: Settings, report: Report, progress: Progress, log: (line: string) => void): Promise<Client> {
   const root = rootDir()
   const gameDir = join(root, 'instance')
   await mkdir(gameDir, { recursive: true })
@@ -52,16 +51,25 @@ export async function launch(settings: Settings, report: Report, progress: Progr
   const fabricId = await ensureFabric(root, sync.manifest.minecraft, sync.manifest.fabricLoader)
   report({ id: 'fabric', label: `Fabric ${sync.manifest.fabricLoader}`, state: 'ok' })
 
-  await writeTicket(gameDir, mc.profile!.id, sync.manifest.version)
-  report({ id: 'ticket', label: 'Join ticket ready', state: 'ok' })
+  const dropped = await sanitizeOptions(gameDir)
+  for (const p of dropped) report({ id: `rp-${p}`, label: `Resource pack turned off: ${p}`, state: 'warn' })
+
+  report({ id: 'ticket', label: 'Getting your join ticket', state: 'run' })
+  try {
+    await writeTicket(gameDir, await apiTicket(sync.manifest.version))
+    report({ id: 'ticket', label: 'Join ticket ready', state: 'ok' })
+  } catch (e) {
+    await clearTicket(gameDir)
+    report({ id: 'ticket', label: `No join ticket: ${e instanceof Error ? e.message : e}`, state: 'warn' })
+  }
 
   report({ id: 'start', label: 'Starting Minecraft…', state: 'run' })
   const client = new Client()
   client.on('progress', (e: { task: number; total: number }) => {
     if (e.total) progress(30 + Math.round((e.task / e.total) * 70))
   })
-  client.on('debug', (e: string) => console.log('[mclc]', e))
-  client.on('data', (e: string) => console.log('[mc]', e))
+  client.on('debug', (e: string) => log(`[launcher] ${e}`))
+  client.on('data', (e: string) => String(e).split(/\r?\n/).filter(Boolean).forEach(log))
 
   await client.launch({
     root,

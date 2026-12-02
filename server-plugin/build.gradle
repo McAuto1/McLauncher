@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'com.mcauto.mclauncher'
-version = '1.0.0'
+version = '1.1.0'
 
 repositories {
 	mavenCentral()
@@ -26,6 +26,8 @@ processResources {
 	def version = project.version
 	inputs.property 'version', version
 	filesMatching('plugin.yml') { expand 'version': version }
+	// A copy of the cosmetics catalog, used until the live one loads from GitHub.
+	from('../modpack/cosmetics/catalog.json')
 }
 
 test { useJUnitPlatform() }

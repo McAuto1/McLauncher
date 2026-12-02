@@ -59,5 +59,7 @@ export async function syncModpack(gameDir: string, manifestUrl: string): Promise
   }
 
   await writeFile(join(gameDir, 'mclauncher-modpack.txt'), `${manifest.version}\n`)
+  // Last good manifest, so the Mods tab can still show the list when GitHub can't be reached.
+  await writeFile(join(gameDir, 'mclauncher-manifest.json'), JSON.stringify(manifest))
   return { manifest, removed, downloaded }
 }

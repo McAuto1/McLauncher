@@ -1,7 +1,10 @@
-# Must be the same as ticketSecret in launcher/src/shared/config.ts
+# McLauncherGuard: only players using McLauncher with the exact modpack get in.
+
+# Long random secret used to sign join tickets. Only this server knows it (McLauncher asks the API for a ticket).
+# Make one with:  openssl rand -hex 32
 ticket-secret: change-me-to-a-long-random-string
 
-# How old a McLauncher ticket may be. A ticket is made each time a player presses Play.
+# How old a join ticket may be. McLauncher gets a fresh one every time a player presses Play.
 max-ticket-age-hours: 12
 
 # Seconds a player has after joining to send their ticket before they get kicked.
@@ -10,13 +13,36 @@ kick-after-seconds: 6
 # If set, the ticket's modpack version must match this (e.g. "2026.12.1"). Leave empty to skip.
 modpack-version: ""
 
-# Mod ids allowed on the client (top-level mods only). Anything else = kick.
-# mclauncher-companion and fabric-api are always needed.
+# The modpack manifest. Every mod jar a player loads must match a file in it, byte for byte (SHA-1).
+manifest-url: "https://raw.githubusercontent.com/CHANGE_ME/mclauncher/main/modpack/manifest.json"
+
+# Mod ids allowed on the client (top-level mods). Extra safety on top of the file check.
 allowed-mods:
   - mclauncher-companion
   - fabric-api
 
+# Cosmetics: where catalog.json and the textures live. Must end with a slash.
+cosmetics-url: "https://raw.githubusercontent.com/CHANGE_ME/mclauncher/main/modpack/cosmetics/"
+
+# McLauncher's web API (sign-in, advent cases, items, friends' cards). Needs its own open port.
+# On PebbleHost: ask for an extra port and put its number here, then set apiUrl in McLauncher's config.ts.
+api:
+  enabled: true
+  host: "0.0.0.0"
+  port: 25566
+
+# Minecraft names that can use McLauncher's dev tools (give cases and items).
+admins:
+  - YesDrip
+
+# The advent calendar runs December 1 of this year to January 1 of the next.
+season-year: 2026
+# Doors open at midnight in this time zone. Examples: Europe/Madrid, America/Mexico_City, UTC.
+timezone: "Europe/Madrid"
+
 kick-messages:
   no-launcher: "<red>Join La Gran Serie with McLauncher.</red>"
   bad-ticket: "<red>Your McLauncher ticket is invalid or too old. Press Play in McLauncher again.</red>"
-  bad-mods: "<red>Mods not allowed on La Gran Serie: <mods></red>"
+  bad-mods: "<red>These mods aren't allowed or were changed: <mods>. Press Play in McLauncher to fix them.</red>"
+  bad-packs: "<red>Resource packs aren't allowed on La Gran Serie: <mods></red>"
+  bad-client: "<red>Your game was started with extra tools McLauncher doesn't allow: <mods></red>"

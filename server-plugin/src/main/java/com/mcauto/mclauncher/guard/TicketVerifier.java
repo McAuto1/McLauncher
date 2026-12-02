@@ -13,29 +13,36 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
- * Checks the message the companion mod sends. Must match launcher/src/main/ticket.ts:
- * sig = hex(HMAC-SHA256(secret, "1|uuid|issued|modpack")), uuid without dashes.
+ * Checks the message the companion mod sends on join:
+ * {"ticket":{v,uuid,issued,modpack,sig}, "mods":["id@ver"], "jars":[{"id","sha1"}], "packs":["vanilla",...], "agents":[...]}
+ *
+ * The ticket is signed by this server's own API (see ApiServer#ticket): sig = hex(HMAC-SHA256(secret, "1|uuid|issued|modpack")).
+ * Every mod jar must match a file in the modpack manifest by SHA-1. Resource packs from files and Java agents are refused.
  * No Bukkit imports here so it can be unit tested.
  */
 public final class TicketVerifier {
-	public enum Status { OK, NO_TICKET, BAD_TICKET, BAD_MODS }
+	public enum Status { OK, NO_TICKET, BAD_TICKET, BAD_MODS, BAD_PACKS, BAD_CLIENT }
 
-	public record Result(Status status, List<String> badMods) {
+	public record Result(Status status, List<String> bad) {
 		static Result of(Status s) { return new Result(s, List.of()); }
+		public List<String> badMods() { return bad; }
 	}
 
 	private final byte[] secret;
 	private final long maxAgeSeconds;
 	private final String modpackVersion;
 	private final Set<String> allowedMods;
+	private final Supplier<Set<String>> allowedJars;
 
-	public TicketVerifier(String secret, long maxAgeSeconds, String modpackVersion, Set<String> allowedMods) {
+	public TicketVerifier(String secret, long maxAgeSeconds, String modpackVersion, Set<String> allowedMods, Supplier<Set<String>> allowedJars) {
 		this.secret = secret.getBytes(StandardCharsets.UTF_8);
 		this.maxAgeSeconds = maxAgeSeconds;
 		this.modpackVersion = modpackVersion == null ? "" : modpackVersion;
 		this.allowedMods = allowedMods;
+		this.allowedJars = allowedJars;
 	}
 
 	public Result verify(String json, String playerUuid, long nowSeconds) {
@@ -56,7 +63,7 @@ public final class TicketVerifier {
 			String modpack = ticket.get("modpack").getAsString();
 			String sig = ticket.get("sig").getAsString();
 
-			String expected = hmac(v + "|" + uuid + "|" + issued + "|" + modpack);
+			String expected = hmac(secret, v + "|" + uuid + "|" + issued + "|" + modpack);
 			if (!MessageDigest.isEqual(expected.getBytes(StandardCharsets.US_ASCII), sig.getBytes(StandardCharsets.US_ASCII)))
 				return Result.of(Status.BAD_TICKET);
 			if (!uuid.equalsIgnoreCase(playerUuid.replace("-", ""))) return Result.of(Status.BAD_TICKET);
@@ -66,25 +73,56 @@ public final class TicketVerifier {
 			return Result.of(Status.BAD_TICKET);
 		}
 
+		// Java agents can change the game while it runs: never allowed.
+		List<String> agents = strings(msg.get("agents"));
+		if (agents == null) return Result.of(Status.BAD_TICKET);
+		if (!agents.isEmpty()) return new Result(Status.BAD_CLIENT, agents);
+
+		// Mod ids, then the exact jar files.
+		List<String> mods = strings(msg.get("mods"));
+		if (mods == null) return Result.of(Status.BAD_TICKET);
 		List<String> bad = new ArrayList<>();
-		JsonElement m = msg.get("mods");
-		if (m != null && m.isJsonArray()) {
-			JsonArray mods = m.getAsJsonArray();
-			for (JsonElement e : mods) {
-				String entry = e.getAsString();
-				String id = entry.contains("@") ? entry.substring(0, entry.indexOf('@')) : entry;
-				if (!allowedMods.contains(id)) bad.add(id);
-			}
-		} else {
-			return Result.of(Status.BAD_TICKET);
+		for (String entry : mods) {
+			String id = entry.contains("@") ? entry.substring(0, entry.indexOf('@')) : entry;
+			if (!allowedMods.isEmpty() && !allowedMods.contains(id)) bad.add(id);
 		}
-		return bad.isEmpty() ? Result.of(Status.OK) : new Result(Status.BAD_MODS, bad);
+		Set<String> jars = allowedJars.get();
+		JsonElement j = msg.get("jars");
+		if (!jars.isEmpty()) {
+			if (j == null || !j.isJsonArray()) return Result.of(Status.BAD_TICKET);
+			for (JsonElement e : j.getAsJsonArray()) {
+				JsonObject jar = e.getAsJsonObject();
+				String sha1 = jar.get("sha1").getAsString().toLowerCase();
+				if (!jars.contains(sha1)) bad.add(jar.get("id").getAsString() + " (changed file)");
+			}
+		}
+		if (!bad.isEmpty()) return new Result(Status.BAD_MODS, bad);
+
+		// Only built-in packs and the server's own pack. Anything loaded from a file is refused.
+		List<String> packs = strings(msg.get("packs"));
+		if (packs == null) return Result.of(Status.BAD_TICKET);
+		List<String> badPacks = new ArrayList<>();
+		for (String p : packs) if (p.startsWith("file/")) badPacks.add(p.substring(5));
+		if (!badPacks.isEmpty()) return new Result(Status.BAD_PACKS, badPacks);
+
+		return Result.of(Status.OK);
 	}
 
-	private String hmac(String data) {
+	private static List<String> strings(JsonElement e) {
+		if (e == null || !e.isJsonArray()) return null;
+		List<String> out = new ArrayList<>();
+		for (JsonElement x : e.getAsJsonArray()) out.add(x.getAsString());
+		return out;
+	}
+
+	public static String sign(String secret, String data) {
+		return hmac(secret.getBytes(StandardCharsets.UTF_8), data);
+	}
+
+	private static String hmac(byte[] key, String data) {
 		try {
 			Mac mac = Mac.getInstance("HmacSHA256");
-			mac.init(new SecretKeySpec(secret, "HmacSHA256"));
+			mac.init(new SecretKeySpec(key, "HmacSHA256"));
 			return HexFormat.of().formatHex(mac.doFinal(data.getBytes(StandardCharsets.UTF_8)));
 		} catch (Exception e) {
 			throw new IllegalStateException(e);
@@ -103,5 +141,29 @@ public final class TicketVerifier {
 		} while ((b & 0x80) != 0);
 		if (value < 0 || pos + value > data.length) throw new IllegalArgumentException("bad length");
 		return new String(data, pos, value, StandardCharsets.UTF_8);
+	}
+
+	public static byte[] writeMcString(String s) {
+		byte[] body = s.getBytes(StandardCharsets.UTF_8);
+		java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream(body.length + 5);
+		int v = body.length;
+		while ((v & ~0x7f) != 0) {
+			out.write((v & 0x7f) | 0x80);
+			v >>>= 7;
+		}
+		out.write(v);
+		out.writeBytes(body);
+		return out.toByteArray();
+	}
+
+	/** Reads SHA-1s of the mod jars from the modpack manifest JSON. */
+	public static Set<String> jarHashes(String manifestJson) {
+		Set<String> out = new java.util.HashSet<>();
+		JsonArray files = JsonParser.parseString(manifestJson).getAsJsonObject().getAsJsonArray("files");
+		for (JsonElement e : files) {
+			JsonObject f = e.getAsJsonObject();
+			if (f.get("path").getAsString().startsWith("mods/")) out.add(f.get("sha1").getAsString().toLowerCase());
+		}
+		return out;
 	}
 }

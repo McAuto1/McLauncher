@@ -3,146 +3,270 @@
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy"
-    content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://mc-heads.net; font-src 'self' data:" />
+    content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://mc-heads.net mlmedia:; media-src 'self' mlmedia:; font-src 'self' data:; connect-src 'self' data: blob: mlmedia:" />
   <title>McLauncher</title>
 </head>
 <body>
-  <canvas id="snow"></canvas>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
+    <symbol id="i-min" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-max" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 5l9 7-9 7V5ZM18 5v14"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"/></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0 5 5l-8.4 8.4a2.1 2.1 0 0 1-3-3l8.4-8.4ZM14.7 6.3 17 4l3 3-2.3 2.3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="12" rx="1.5"/><path d="M3 13h18M12 9v12M12 9C9 9 7 7.5 7 6a2 2 0 0 1 4-.5L12 9l1-3.5A2 2 0 0 1 17 6c0 1.5-2 3-5 3Z"/></symbol>
+  </svg>
 
-  <div class="titlebar">
-    <span class="titlebar-name">McLauncher</span>
-    <div class="titlebar-buttons">
-      <button id="btn-min" aria-label="Minimize">&#8211;</button>
-      <button id="btn-close" aria-label="Close">&#10005;</button>
+  <div class="app" id="app">
+    <header class="titlebar">
+      <span class="titlebar-name">McLauncher</span>
+      <div class="window-buttons">
+        <button id="btn-min" data-i18n-label="win.min"><svg><use href="#i-min"/></svg></button>
+        <button id="btn-max" data-i18n-label="win.max"><svg><use href="#i-max"/></svg></button>
+        <button id="btn-close" class="danger" data-i18n-label="win.close"><svg><use href="#i-x"/></svg></button>
+      </div>
+    </header>
+
+    <nav class="rail" aria-label="McLauncher">
+      <button class="logo" id="logo" aria-label="McLauncher"></button>
+      <div class="rail-server" aria-current="true">
+        <span class="rail-server-badge" id="server-icon"></span>
+        <span class="rail-tip" data-i18n="rail.server"></span>
+      </div>
+      <div class="rail-spacer"></div>
+      <button class="rail-btn" id="btn-dev" data-i18n-label="dev.open" hidden><svg><use href="#i-wrench"/></svg></button>
+      <button class="rail-btn" id="btn-settings" data-i18n-label="rail.settings"><svg><use href="#i-gear"/></svg></button>
+    </nav>
+
+    <div class="workspace">
+      <div class="tabs" role="tablist">
+        <button role="tab" data-page="home" aria-selected="true" data-i18n="tab.home"></button>
+        <button role="tab" data-page="advent" aria-selected="false" data-i18n="tab.advent"></button>
+        <button role="tab" data-page="wardrobe" aria-selected="false" data-i18n="tab.wardrobe"></button>
+        <button role="tab" data-page="friends" aria-selected="false" data-i18n="tab.friends"></button>
+        <button role="tab" data-page="mods" aria-selected="false" data-i18n="tab.mods"></button>
+        <button role="tab" data-page="log" aria-selected="false" data-i18n="tab.log"></button>
+      </div>
+
+      <main class="view" id="view">
+        <div class="scene" id="scene"></div>
+        <div class="lights-host" id="lights"></div>
+
+        <section class="page page-home" id="page-home" role="tabpanel">
+          <div class="hero-copy">
+            <h1 class="display" id="hero-title">La Gran Serie</h1>
+            <p class="hero-sub"><span data-i18n="hero.season"></span><span class="hero-sep" aria-hidden="true"></span><span id="countdown"></span></p>
+            <p class="status" id="status"><i class="dot" aria-hidden="true"></i><span id="status-text"></span></p>
+          </div>
+          <aside class="today glass" id="today">
+            <h2 class="eyebrow-title" data-i18n="today.title"></h2>
+            <p class="today-event" id="today-event"></p>
+            <p class="today-detail" id="today-detail"></p>
+          </aside>
+        </section>
+
+        <section class="page page-panel" id="page-advent" role="tabpanel" hidden>
+          <div class="panel glass">
+            <header class="panel-head"><h2 class="title" data-i18n="advent.title"></h2><p class="muted" id="advent-sub"></p></header>
+            <div class="advent-wrap">
+              <div class="advent" id="advent"></div>
+              <div class="advent-side">
+                <article class="advent-detail" id="advent-detail"></article>
+                <div class="advent-bonus" id="advent-bonus"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="page page-panel" id="page-wardrobe" role="tabpanel" hidden>
+          <div class="panel glass wardrobe-panel">
+            <div class="wardrobe-main">
+              <header class="panel-head"><h2 class="title" data-i18n="wardrobe.title"></h2><p class="muted" id="wardrobe-sub"></p></header>
+              <div class="slot-tabs" role="tablist" id="wardrobe-slots"></div>
+              <p class="small" id="wardrobe-hint"></p>
+              <div class="wardrobe-items" id="wardrobe-items"></div>
+            </div>
+            <aside class="wardrobe-side">
+              <div class="wardrobe-stage" id="wardrobe-stage"></div>
+              <div id="wardrobe-card"></div>
+            </aside>
+          </div>
+        </section>
+
+        <section class="page page-panel" id="page-friends" role="tabpanel" hidden>
+          <div class="panel glass friends-panel">
+            <div>
+              <header class="panel-head"><h2 class="title" data-i18n="friends.title"></h2><p class="muted" id="friends-sub"></p></header>
+              <div class="card-grid" id="friend-list"></div>
+            </div>
+            <aside class="santa">
+              <svg class="santa-gift" viewBox="0 0 120 110" aria-hidden="true">
+                <defs><linearGradient id="sg" x1="0" x2="1"><stop offset="0" stop-color="#d93a44"/><stop offset="1" stop-color="#9c2330"/></linearGradient></defs>
+                <rect x="14" y="42" width="92" height="62" rx="6" fill="url(#sg)"/>
+                <rect x="8" y="30" width="104" height="18" rx="4" fill="#c8323c"/>
+                <rect x="54" y="30" width="12" height="74" fill="#ffd76a"/>
+                <path d="M60 30c-22-22-40-4-20 4 8 3 16 0 20-4 4 4 12 7 20 4 20-8 2-26-20-4Z" fill="#ffd76a"/>
+              </svg>
+              <h3 class="title-sm" data-i18n="santa.title"></h3>
+              <p class="muted" data-i18n="santa.giveTo"></p>
+              <p class="santa-name pixel">? ? ?</p>
+              <p class="muted small" id="santa-note"></p>
+            </aside>
+          </div>
+        </section>
+
+        <section class="page page-panel" id="page-mods" role="tabpanel" hidden>
+          <div class="panel glass">
+            <header class="panel-head"><h2 class="title" data-i18n="mods.title"></h2><p class="muted" id="mods-sub"></p></header>
+            <p class="prose" data-i18n="mods.body"></p>
+            <ul class="mod-list" id="mod-list"></ul>
+            <div class="mods-foot">
+              <div class="rules">
+                <h3 class="title-sm" data-i18n="mods.rulesTitle"></h3>
+                <ul class="tips"><li data-i18n="mods.rule1"></li><li data-i18n="mods.rule2"></li><li data-i18n="mods.rule3"></li></ul>
+              </div>
+              <div class="verify">
+                <button class="btn-ghost" id="btn-verify"><svg><use href="#i-check"/></svg><span data-i18n="mods.check"></span></button>
+                <p class="small" id="verify-note" role="status"></p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="page page-panel" id="page-log" role="tabpanel" hidden>
+          <div class="panel glass log-panel">
+            <header class="panel-head row">
+              <h2 class="title" data-i18n="log.title"></h2>
+              <div class="row gap">
+                <label class="check"><input type="checkbox" id="log-errors" /><span data-i18n="log.errors"></span></label>
+                <button class="btn-ghost" id="btn-copy-log"><svg><use href="#i-copy"/></svg><span data-i18n="log.copy"></span></button>
+                <button class="btn-ghost" id="btn-logs-folder"><svg><use href="#i-folder"/></svg><span data-i18n="log.folder"></span></button>
+              </div>
+            </header>
+            <pre class="log" id="log" tabindex="0"></pre>
+          </div>
+        </section>
+      </main>
+
+      <footer class="playbar">
+        <div class="profile" id="profile" role="button" tabindex="0" data-i18n-label="profile.open">
+          <img class="profile-head" id="profile-head" alt="" hidden />
+          <div class="profile-text">
+            <span class="profile-name" id="profile-name"></span>
+            <button class="link" id="btn-switch" data-i18n="account.switch"></button>
+          </div>
+        </div>
+
+        <div class="play-zone">
+          <button class="play" id="btn-play">
+            <span class="play-fill" id="play-fill"></span>
+            <span class="play-label" id="play-label"></span>
+          </button>
+          <p class="play-note" id="play-note"></p>
+        </div>
+
+        <div class="player-music" id="music">
+          <button class="icon-btn" id="btn-music" data-i18n-label="music.play"><svg><use href="#i-note"/></svg></button>
+          <div class="music-text">
+            <span class="music-title" id="music-title"></span>
+            <input type="range" id="music-volume" min="0" max="1" step="0.05" data-i18n-label="settings.volume" />
+          </div>
+          <button class="icon-btn" id="btn-next" data-i18n-label="music.next"><svg><use href="#i-next"/></svg></button>
+        </div>
+      </footer>
+    </div>
+
+    <div class="frost-host" id="frost" aria-hidden="true"></div>
+  </div>
+
+  <div class="overlay" id="login" hidden>
+    <div class="dialog glass login">
+      <div class="login-logo" id="login-logo"></div>
+      <h2 class="display-sm" data-i18n="login.title"></h2>
+      <p class="muted" data-i18n="login.body"></p>
+      <button class="btn-primary" id="btn-login" data-i18n="login.button"></button>
+      <p class="error" id="login-error" role="alert"></p>
     </div>
   </div>
 
-  <aside class="sidebar">
-    <div class="snowcap"></div>
-    <div class="brand">
-      <div class="logo" aria-hidden="true"><span>ML</span><i class="logo-holly"></i></div>
-      <div>
-        <div class="wordmark">McLauncher</div>
-        <div class="brand-sub" id="server-name">La Gran Serie</div>
+  <div class="overlay" id="crash" hidden>
+    <div class="dialog glass">
+      <h2 class="title" data-i18n="crash.title"></h2>
+      <p class="muted" id="crash-code"></p>
+      <ul class="tips"><li data-i18n="crash.tip1"></li><li data-i18n="crash.tip2"></li></ul>
+      <p class="error" id="crash-error"></p>
+      <div class="row gap end">
+        <button class="btn-ghost" id="btn-crash-close" data-i18n="crash.close"></button>
+        <button class="btn-primary" id="btn-crash-log" data-i18n="crash.log"></button>
       </div>
     </div>
-    <nav class="nav">
-      <button data-page="home" class="on">Home</button>
-      <button data-page="advent">Advent</button>
-      <button data-page="friends">Friends</button>
-      <button data-page="modpack">Modpack</button>
-      <button data-page="settings">Settings</button>
-    </nav>
-    <div class="account" id="account">
-      <img id="account-head" alt="" />
-      <div>
-        <div id="account-name">Not signed in</div>
-        <div class="account-tag">Premium</div>
-      </div>
+  </div>
+
+  <aside class="drawer" id="settings" hidden aria-labelledby="settings-title">
+    <div class="drawer-inner glass">
+      <header class="panel-head row"><h2 class="title" id="settings-title" data-i18n="settings.title"></h2><button class="btn-ghost" id="btn-settings-done" data-i18n="settings.done"></button></header>
+
+      <section class="set-group">
+        <h3 class="title-sm" data-i18n="settings.game"></h3>
+        <label class="field"><span><span data-i18n="settings.ram"></span> <b id="ram-out"></b></span><input type="range" id="ram" min="2048" max="16384" step="512" /></label>
+        <label class="check"><input type="checkbox" id="close-on-launch" /><span data-i18n="settings.close"></span></label>
+      </section>
+
+      <section class="set-group">
+        <h3 class="title-sm" data-i18n="settings.graphics"></h3>
+        <div class="segmented" role="radiogroup" id="graphics">
+          <button role="radio" data-value="auto" data-i18n="settings.g.auto"></button>
+          <button role="radio" data-value="fancy" data-i18n="settings.g.fancy"></button>
+          <button role="radio" data-value="fast" data-i18n="settings.g.fast"></button>
+        </div>
+        <p class="muted small" data-i18n="settings.g.hint"></p>
+        <label class="check"><input type="checkbox" id="world3d" /><span data-i18n="settings.world"></span></label>
+      </section>
+
+      <section class="set-group">
+        <h3 class="title-sm" data-i18n="settings.sound"></h3>
+        <label class="check"><input type="checkbox" id="sfx-on" /><span data-i18n="settings.sfx"></span></label>
+        <input type="range" id="sfx-volume" min="0" max="1" step="0.05" data-i18n-label="settings.volume" />
+        <label class="check"><input type="checkbox" id="music-on" /><span data-i18n="settings.music"></span></label>
+        <input type="range" id="music-volume-2" min="0" max="1" step="0.05" data-i18n-label="settings.volume" />
+      </section>
+
+      <section class="set-group">
+        <h3 class="title-sm" data-i18n="settings.lang"></h3>
+        <div class="segmented" role="radiogroup" id="lang">
+          <button role="radio" data-value="auto" data-i18n="settings.l.auto"></button>
+          <button role="radio" data-value="en">English</button>
+          <button role="radio" data-value="es">Espa&ntilde;ol</button>
+        </div>
+      </section>
+
+      <section class="set-group">
+        <h3 class="title-sm" data-i18n="settings.account"></h3>
+        <button class="btn-ghost" id="btn-logout" data-i18n="settings.logout"></button>
+        <p class="small" id="secrets-count"></p>
+      </section>
     </div>
   </aside>
 
-  <main class="main">
-    <div class="lights" id="lights"></div>
-
-    <section class="page" id="page-home">
-      <div class="hero glass">
-        <div>
-          <h1 id="hero-title">La Gran Serie</h1>
-          <div class="muted" id="hero-season">Season 1</div>
-          <div class="hero-row">
-            <span class="chip" id="countdown">…</span>
-            <span class="status"><i class="dot" id="status-dot"></i><span id="status-text">Checking server…</span></span>
-          </div>
-        </div>
-        <div class="tree" aria-hidden="true">
-          <i class="star"></i><i class="t1"><b class="o r"></b></i><i class="t2"><b class="o g"></b></i><i class="t3"><b class="o b"></b><b class="o r2"></b></i><i class="trunk"></i>
-          <i class="gift g1"></i><i class="gift g2"></i>
-        </div>
-      </div>
-      <div class="cards">
-        <div class="glass card">
-          <div class="label">Today's advent</div>
-          <div id="today-advent">Nothing today</div>
-        </div>
-        <div class="glass card">
-          <div class="label">Friends online</div>
-          <div class="heads" id="home-heads"><span class="muted">Nobody yet</span></div>
-        </div>
-      </div>
-      <div class="glass card news" id="news"></div>
-      <div class="playbar">
-        <div class="muted" id="version-line"></div>
-        <div class="candy"><button class="play" id="btn-play">PLAY</button></div>
-      </div>
-    </section>
-
-    <section class="page hidden" id="page-advent">
-      <div class="page-head"><h2>Advent calendar</h2><span class="muted" id="advent-day"></span></div>
-      <div class="advent" id="advent"></div>
-      <div class="glass card" id="advent-detail"><span class="muted">Pick a door.</span></div>
-    </section>
-
-    <section class="page hidden" id="page-friends">
-      <div class="friends-grid">
-        <div class="glass card">
-          <div class="label" id="friends-count">Friends</div>
-          <div id="friends-list"></div>
-        </div>
-        <div class="glass card santa">
-          <div class="label santa-title">Secret Santa</div>
-          <div class="giftbox" aria-hidden="true"><i></i></div>
-          <div class="muted">You give a gift to</div>
-          <div class="pixel gold">? ? ?</div>
-          <div class="muted small" id="santa-note"></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="page hidden" id="page-modpack">
-      <div class="page-head"><h2>Modpack</h2></div>
-      <div class="glass card">
-        <p>McLauncher keeps your <code>mods</code>, <code>resourcepacks</code> and <code>shaderpacks</code> folders exactly like the server's list. Extra files get removed every time you press Play.</p>
-        <p class="muted" id="modpack-info"></p>
-        <button class="ghost" id="btn-folder">Open game folder</button>
-      </div>
-    </section>
-
-    <section class="page hidden" id="page-settings">
-      <div class="page-head"><h2>Settings</h2></div>
-      <div class="glass card settings">
-        <label>Memory <span id="ram-out"></span>
-          <input type="range" id="ram" min="2048" max="16384" step="512" />
-        </label>
-        <label class="check"><input type="checkbox" id="close-on-launch" /> Close McLauncher when the game starts</label>
-        <label class="check"><input type="checkbox" id="snow-toggle" /> Falling snow</label>
-        <button class="ghost" id="btn-logout">Sign out</button>
-      </div>
-    </section>
-  </main>
-
-  <div class="overlay hidden" id="login">
-    <div class="glass dialog center">
-      <div class="logo big" aria-hidden="true"><span>ML</span><i class="logo-holly"></i></div>
-      <h2>Welcome to McLauncher</h2>
-      <p class="muted">Sign in with the Microsoft account that owns Minecraft.</p>
-      <div class="candy"><button class="play" id="btn-login">SIGN IN</button></div>
-      <p class="error" id="login-error"></p>
+  <aside class="drawer" id="devtools" hidden aria-labelledby="devtools-title">
+    <div class="drawer-inner glass">
+      <header class="panel-head row"><h2 class="title" id="devtools-title" data-i18n="dev.open"></h2><button class="btn-ghost" id="btn-dev-done" data-i18n="settings.done"></button></header>
+      <div id="devtools-body" class="dev-body"></div>
     </div>
+  </aside>
+
+  <div class="profile-pop" id="profile-pop" hidden>
+    <div id="profile-pop-card"></div>
+    <button class="btn-ghost" id="btn-pop-wardrobe" data-i18n="card.edit"></button>
   </div>
 
-  <div class="overlay hidden" id="launching">
-    <div class="glass dialog">
-      <h2 id="launch-title">Getting ready…</h2>
-      <ul class="steps" id="steps"></ul>
-      <div class="bar"><div id="bar-fill"></div></div>
-      <p class="muted small" id="tip"></p>
-      <p class="error" id="launch-error"></p>
-      <button class="ghost hidden" id="btn-dismiss">Close</button>
-    </div>
-  </div>
-
-  <div class="toast hidden" id="update-toast">A McLauncher update is ready. <button class="ghost" id="btn-update">Restart</button></div>
+  <div class="toast" id="toast" role="status" hidden></div>
 
   <script type="module" src="./main.ts"></script>
 </body>
