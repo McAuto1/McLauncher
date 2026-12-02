@@ -43,6 +43,8 @@ public final class ApiServer {
 		/** Equipped items changed for this player (uuid without dashes). Called off the main thread. */
 		void equippedChanged(String uuid);
 		boolean isOnline(String uuid);
+		/** This account was just paused: kick the player if they are online. Called off the main thread. */
+		void paused(String uuid, String reason);
 	}
 
 	private record Session(String uuid, String name, boolean admin, long expires) {}
@@ -124,6 +126,9 @@ public final class ApiServer {
 				case "POST /api/equip" -> equip(session(ex), body(ex));
 				case "POST /api/admin/grant" -> grant(admin(ex), body(ex));
 				case "POST /api/admin/give" -> give(admin(ex), body(ex));
+				case "POST /api/report" -> report(session(ex), body(ex));
+				case "GET /api/admin/paused" -> pausedList(admin(ex));
+				case "POST /api/admin/unpause" -> unpause(admin(ex), body(ex));
 				default -> throw new ApiError(404, "Not found");
 			};
 			send(ex, 200, res);
@@ -254,6 +259,7 @@ public final class ApiServer {
 		o.addProperty("today", today().toString());
 		o.addProperty("firstDoor", cases.get().firstDoor().toString());
 		o.addProperty("lastDoor", cases.get().lastDoor().toString());
+		o.addProperty("zone", zone.getId());
 		return o;
 	}
 
@@ -269,6 +275,8 @@ public final class ApiServer {
 	private JsonObject ticket(Session s, JsonObject body) {
 		String modpack = str(body, "modpack");
 		if (modpack == null || modpack.length() > 40) throw new ApiError(400, "Missing modpack version");
+		Store.PlayerData d = store.get(s.uuid, s.name);
+		if (d.paused != null) throw new ApiError(423, "This account is paused (" + d.paused + "). Ask an admin to unpause it.");
 		long issued = now();
 		JsonObject t = new JsonObject();
 		t.addProperty("v", 1);
@@ -414,6 +422,51 @@ public final class ApiServer {
 		JsonObject o = new JsonObject();
 		o.addProperty("player", d.name);
 		o.addProperty("item", item);
+		return o;
+	}
+
+	// ------------------------------------------------------------------ tampering
+
+	/** McLauncher caught this player changing the game's files. Pause the account until an admin looks at it. */
+	private JsonObject report(Session s, JsonObject body) {
+		String reason = str(body, "reason");
+		if (reason == null || reason.isBlank()) throw new ApiError(400, "Missing reason");
+		Store.PlayerData d = store.get(s.uuid, s.name);
+		String why = "McLauncher: " + reason.replaceAll("[\\p{Cntrl}]", " ").trim();
+		if (store.pause(d, why, now())) {
+			log.warning(s.name + " paused. " + why);
+			hooks.paused(s.uuid, why);
+		}
+		JsonObject o = new JsonObject();
+		o.addProperty("paused", true);
+		return o;
+	}
+
+	private JsonObject pausedList(Session admin) {
+		JsonArray list = new JsonArray();
+		for (Store.PlayerData d : store.all()) {
+			if (d.paused == null) continue;
+			JsonObject p = new JsonObject();
+			p.addProperty("name", d.name == null ? d.uuid : d.name);
+			p.addProperty("reason", d.paused);
+			p.addProperty("at", d.pausedAt);
+			list.add(p);
+		}
+		JsonObject o = new JsonObject();
+		o.add("players", list);
+		return o;
+	}
+
+	private JsonObject unpause(Session admin, JsonObject body) {
+		String who = str(body, "player");
+		if (who == null) throw new ApiError(400, "Who?");
+		Store.PlayerData d = store.findByName(who);
+		if (d == null && who.matches("[0-9a-fA-F-]{32,36}")) d = store.find(who);
+		if (d == null) throw new ApiError(404, "No McLauncher player called " + who);
+		store.unpause(d);
+		log.info(admin.name + " unpaused " + d.name);
+		JsonObject o = new JsonObject();
+		o.addProperty("player", d.name);
 		return o;
 	}
 

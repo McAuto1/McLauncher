@@ -6,8 +6,8 @@ description: Only lets players in who joined with McLauncher and the approved mo
 author: McAuto
 commands:
   mclauncher:
-    description: Reload McLauncherGuard or check a player
-    usage: /mclauncher <reload|status>
+    description: Reload McLauncherGuard, check players, or unpause an account
+    usage: /mclauncher <reload|status|paused|unpause <player>>
     permission: mclauncher.admin
 permissions:
   mclauncher.admin:

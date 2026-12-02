@@ -45,7 +45,7 @@ export function renderWardrobe(ctx: WardrobeCtx): void {
       const extra = soon
         ? `<span class="tile-tag">${esc(t('wardrobe.soon'))}</span>`
         : !mine
-          ? `<span class="tile-tag">${esc(t('wardrobe.locked'))}</span>`
+          ? `<svg class="tile-lock" role="img" aria-label="${esc(t('wardrobe.locked'))}"><title>${esc(t('wardrobe.locked'))}</title><use href="#i-lock"/></svg>`
           : equipped === it.id
             ? `<span class="tile-tag on">${esc(t('wardrobe.wearing'))}</span>`
             : ''

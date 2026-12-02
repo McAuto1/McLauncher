@@ -360,7 +360,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .advent-detail .when { font-size: var(--fs-13); font-weight: 700; color: var(--lantern-300); margin-bottom: var(--s-1); }
 
 /* ---------- Friends ---------- */
-.friends-panel { display: grid; grid-template-columns: 1fr 260px; gap: var(--s-8); }
+.friends-panel { display: grid; align-content: start; gap: var(--s-4); }
 .friend-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--s-2); }
 .friend-list li {
   display: flex;
@@ -378,15 +378,6 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .friend-list .state { font-size: var(--fs-12); color: var(--text-3); }
 .friend-list li.on .state { color: var(--creeper-300); }
 .friend-list .empty { grid-column: 1 / -1; background: none; color: var(--text-2); padding: 0; }
-.santa {
-  text-align: center;
-  padding: var(--s-6) var(--s-5);
-  border-radius: var(--r-md);
-  background: radial-gradient(ellipse at 50% 0%, rgb(200 50 60 / 0.25), transparent 70%), rgb(6 13 31 / 0.5);
-  border: 1px solid var(--border);
-}
-.santa-gift { width: 84px; margin-bottom: var(--s-3); filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.4)); }
-.santa-name { margin: var(--s-3) 0; font-size: var(--fs-15); color: var(--lantern-300); }
 
 /* ---------- Mods ---------- */
 .mod-list { list-style: none; margin: var(--s-5) 0; padding: 0; display: grid; gap: var(--s-1); }
@@ -606,7 +597,6 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 16px; heigh
   .display { font-size: var(--fs-36); }
   .hero-sub { font-size: var(--fs-15); }
   .tabs { gap: var(--s-4); }
-  .friends-panel { grid-template-columns: 1fr; }
   .panel { padding: var(--s-5) var(--s-6) var(--s-6); }
   .music-text { width: 110px; }
   .playbar { gap: var(--s-4); }

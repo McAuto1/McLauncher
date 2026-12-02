@@ -127,6 +127,9 @@ export interface Me {
   doors: Record<string, string>
   bonus: Record<string, number>
   equipped: Partial<Record<Slot, string>>
+  /** Set when the account was paused for tampering. Only an admin can clear it. */
+  paused?: string
+  pausedAt?: number
 }
 export interface OpenResult { item: string; case: string; duplicate: boolean }
 export interface PublicPlayer {

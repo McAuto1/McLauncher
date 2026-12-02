@@ -1,3 +1,4 @@
+import { presentMarkup, type PresentLook } from '../present'
 import { esc, head, rng, svg } from '../util'
 
 // The detailed Christmas tree in the middle of the hero (smooth vector, not pixel art).
@@ -166,26 +167,20 @@ export function buildTree(host: HTMLElement): void {
   }
   svg('polygon', { points: pts.join(' '), fill: 'url(#starfill)', stroke: '#fff3c4', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, star)
 
-  // Presents.
+  // Presents (same drawing as the advent calendar's).
   const gifts = svg('g', { class: 'gifts' }, root)
-  const giftDefs: [number, number, number, string, string, string][] = [
-    // x, w, h, box, side, ribbon
-    [70, 74, 58, '#c8323c', '#9c2330', '#ffd76a'],
-    [130, 58, 42, '#2f7d4f', '#1f5a38', '#e8edf5'],
-    [250, 66, 50, '#3b6fd6', '#2a50a3', '#e8edf5'],
-    [300, 80, 64, '#e0a526', '#b07f18', '#c8323c'],
-    [188, 46, 34, '#f3efe6', '#cfc8b8', '#c8323c']
+  const giftDefs: [number, number, PresentLook][] = [
+    // x, width, look. Back row first so the front row overlaps it.
+    [128, 62, { a: '#3a9a62', b: '#1f5a38', ribbon: '#f4f7fb', wrap: 'stripes' }],
+    [246, 70, { a: '#5b8ff0', b: '#2a50a3', ribbon: '#f2cf6b', wrap: 'stars' }],
+    [58, 86, { a: '#e0505a', b: '#8e1f29', ribbon: '#f2cf6b', wrap: 'dots' }],
+    [296, 88, { a: '#f0c35a', b: '#b07f18', ribbon: '#c8323c', wrap: 'flakes' }],
+    [178, 56, { a: '#f6f2ea', b: '#c9c0ad', ribbon: '#c8323c', wrap: 'dots' }]
   ]
-  for (const [x, w, h, box, side, ribbon] of giftDefs) {
-    const y = BASE + 66 - h
-    const g = svg('g', {}, gifts)
-    svg('rect', { x, y, width: w, height: h, rx: 3, fill: box }, g)
-    svg('rect', { x: x + w * 0.72, y, width: w * 0.28, height: h, fill: side, opacity: 0.6 }, g)
-    svg('rect', { x: x - 3, y: y - 9, width: w + 6, height: 12, rx: 2, fill: box }, g)
-    svg('rect', { x: x - 3, y: y - 9, width: w + 6, height: 4, rx: 2, fill: '#ffffff', opacity: 0.18 }, g)
-    svg('rect', { x: x + w / 2 - 4, y: y - 9, width: 8, height: h + 9, fill: ribbon }, g)
-    svg('rect', { x: x - 3, y: y + h * 0.42, width: w + 6, height: 7, fill: ribbon, opacity: 0.95 }, g)
-    svg('path', { d: `M${x + w / 2} ${y - 9} c-16 -14 -26 -2 -14 4 c6 3 12 -1 14 -4 c2 3 8 7 14 4 c12 -6 2 -18 -14 -4z`, fill: ribbon, stroke: '#00000022' }, g)
+  for (const [x, w, look] of giftDefs) {
+    const k = w / 82
+    const g = svg('g', { transform: `translate(${(x - 8 * k).toFixed(1)} ${(BASE + 66 - 90 * k).toFixed(1)}) scale(${k.toFixed(3)})` }, gifts)
+    g.innerHTML = presentMarkup(look)
   }
 
   host.appendChild(root)

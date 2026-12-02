@@ -11,7 +11,8 @@ export const cos = {
   playersOk: false,
   /** Server date (YYYY-MM-DD) and the first advent door, from /api/ping or /api/me. */
   today: '',
-  firstDoor: ''
+  firstDoor: '',
+  lastDoor: ''
 }
 
 export const L = (n: L10n | undefined) => (n ? n[lang()] ?? n.en : '')
@@ -28,12 +29,20 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 export const localToday = () => iso(new Date())
 export const today = () => cos.today || localToday()
 
-/** The 32 advent doors: December 1 to January 1. */
+/** Doors in the calendar: 4 weeks from December 14 (the server's /api/ping says the real first and last door). */
+export const ADVENT_DAYS = 28
 export function doors(): string[] {
-  const now = new Date(`${today()}T12:00:00`)
-  const year = cos.firstDoor ? Number(cos.firstDoor.slice(0, 4)) : now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear()
+  let first = cos.firstDoor
+  if (!first) {
+    const now = new Date(`${today()}T12:00:00`)
+    first = `${now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear()}-12-14`
+  }
   const out: string[] = []
-  for (let d = new Date(year, 11, 1, 12); out.length < 32; d.setDate(d.getDate() + 1)) out.push(iso(d))
+  for (let d = new Date(`${first}T12:00:00`); out.length < 60; d.setDate(d.getDate() + 1)) {
+    const day = iso(d)
+    out.push(day)
+    if (cos.lastDoor ? day >= cos.lastDoor : out.length >= ADVENT_DAYS) break
+  }
   return out
 }
 

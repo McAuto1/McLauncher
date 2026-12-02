@@ -1,0 +1,19 @@
+{
+  "mclauncher.advent.ready": "Door %s is ready",
+  "mclauncher.advent.waiting_one": "A door is waiting",
+  "mclauncher.advent.waiting": "%s doors are waiting",
+  "mclauncher.advent.open_one": "Open it in McLauncher",
+  "mclauncher.advent.open_many": "Open in McLauncher",
+  "mclauncher.advent.more_one": "Plus 1 older door",
+  "mclauncher.advent.more": "Plus %s older doors",
+  "mclauncher.countdown.christmas_one": "1 day to Christmas",
+  "mclauncher.countdown.christmas": "%s days to Christmas",
+  "mclauncher.countdown.christmas_eve": "Christmas Eve! Christmas in %s",
+  "mclauncher.countdown.christmas_day": "Merry Christmas!",
+  "mclauncher.countdown.new_year_one": "1 day to New Year",
+  "mclauncher.countdown.new_year": "%s days to New Year",
+  "mclauncher.countdown.new_year_eve": "New Year's Eve! New Year in %s",
+  "mclauncher.countdown.new_year_day": "Happy New Year!",
+  "mclauncher.countdown.hm": "%s h %s min",
+  "mclauncher.countdown.m": "%s min"
+}

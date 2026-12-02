@@ -1,6 +1,7 @@
 import type { CatalogItem, Rarity } from '../shared/config'
 import { caseById, cos, itemById, L, rarityIndex, rarityOf, tileHtml } from './cosmetics'
 import { t } from './i18n'
+import { caseLook, presentSvg } from './present'
 import { sfx } from './sfx'
 import { esc, reducedMotion } from './util'
 
@@ -49,6 +50,7 @@ export function playCase(run: CaseRun): Promise<void> {
   root.style.setProperty('--case-b', c.colors[1])
   root.innerHTML = `
     <div class="case-stage" role="dialog" aria-modal="true" aria-label="${esc(L(c.name))}">
+      ${presentSvg(caseLook(c), { size: 92, cls: 'case-stage-gift' })}
       <p class="case-title">${esc(L(c.name))}</p>
       ${run.preview ? `<p class="case-preview">${esc(t('case.preview'))}</p>` : ''}
       <div class="strip-window">

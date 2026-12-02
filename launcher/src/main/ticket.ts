@@ -11,6 +11,27 @@ export async function writeTicket(gameDir: string, ticket: object): Promise<void
   await writeFile(join(dir, 'mclauncher-ticket.json'), JSON.stringify(ticket))
 }
 
+/** Where the title screen's La Gran Serie button connects. The address never shows in the game. */
+export async function writeServer(gameDir: string, name: string, address: string): Promise<void> {
+  const dir = join(gameDir, 'config')
+  await mkdir(dir, { recursive: true })
+  await writeFile(join(dir, 'mclauncher-server.json'), JSON.stringify({ name, address }))
+}
+
+/** Your own equipped items, so the companion mod shows them even before the server sends everyone's. */
+export async function writeLook(gameDir: string, look: { base: string; uuid: string; equipped: object }): Promise<void> {
+  const dir = join(gameDir, 'config')
+  await mkdir(dir, { recursive: true })
+  await writeFile(join(dir, 'mclauncher-cosmetics.json'), JSON.stringify(look))
+}
+
+/** The advent calendar and the doors already opened, for the companion mod's "door ready" toasts. */
+export async function writeAdvent(gameDir: string, advent: { firstDoor: string; lastDoor: string; zone?: string; opened: string[] }): Promise<void> {
+  const dir = join(gameDir, 'config')
+  await mkdir(dir, { recursive: true })
+  await writeFile(join(dir, 'mclauncher-advent.json'), JSON.stringify(advent))
+}
+
 export async function clearTicket(gameDir: string): Promise<void> {
   await rm(join(gameDir, 'config', 'mclauncher-ticket.json'), { force: true })
 }

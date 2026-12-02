@@ -24,6 +24,8 @@ const api = {
   equip: (slot: string, item: string | null) => ipcRenderer.invoke('api:equip', slot, item),
   grant: (player: string, caseId: string, count: number) => ipcRenderer.invoke('api:grant', player, caseId, count),
   give: (player: string, item: string) => ipcRenderer.invoke('api:give', player, item),
+  pausedList: () => ipcRenderer.invoke('api:paused'),
+  unpause: (player: string) => ipcRenderer.invoke('api:unpause', player),
   copy: (text: string) => ipcRenderer.invoke('clipboard:write', text),
   music: () => ipcRenderer.invoke('music:list'),
   getSettings: () => ipcRenderer.invoke('settings:get'),
@@ -40,7 +42,8 @@ const api = {
   onLog: on('game:log'),
   onUpdate: on('update:ready'),
   onUpdateDownloading: on('update:downloading'),
-  onMaximized: on('win:maximized')
+  onMaximized: on('win:maximized'),
+  onTampered: on('guard:tampered')
 }
 
 contextBridge.exposeInMainWorld('ml', api)

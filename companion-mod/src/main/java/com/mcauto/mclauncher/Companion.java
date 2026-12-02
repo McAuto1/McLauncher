@@ -50,6 +50,10 @@ public class Companion implements ClientModInitializer {
 			}
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> Cosmetics.clear());
+		Cosmetics.loadLocal();
+		ServerButton.register();
+		Advent.register();
+		Countdown.register();
 
 		LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
 			if (renderer instanceof AvatarRenderer<?> avatar) helper.register(new HatLayer(avatar));

@@ -12,7 +12,7 @@ interface Token { value: string; uuid: string; name: string; admin: boolean; unt
 let token: Token | null = null
 let signingIn: Promise<Token> | null = null
 
-class ApiError extends Error {
+export class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message) }
 }
 
@@ -75,7 +75,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
 
 export const forgetApiSession = () => { token = null }
 
-export const apiPing = () => raw<{ ok: boolean; today: string; firstDoor: string; lastDoor: string }>('GET', '/api/ping')
+export const apiPing = () => raw<{ ok: boolean; today: string; firstDoor: string; lastDoor: string; zone?: string }>('GET', '/api/ping')
 export const apiCatalog = () => raw<unknown>('GET', '/api/catalog')
 export const apiPlayers = () => raw<{ players: PublicPlayer[] }>('GET', '/api/players').then((r) => r.players)
 
@@ -89,3 +89,9 @@ export const apiGrant = (player: string, caseId: string, count: number) =>
   call<{ player: string; bonus: Record<string, number> }>('POST', '/api/admin/grant', { player, case: caseId, count })
 export const apiGive = (player: string, item: string) =>
   call<{ player: string; item: string }>('POST', '/api/admin/give', { player, item })
+
+/** Tell the server McLauncher caught someone changing the game's files. The server pauses this account. */
+export const apiReport = (reason: string) => call<{ paused: boolean }>('POST', '/api/report', { reason: reason.slice(0, 400) })
+export const apiPaused = () =>
+  call<{ players: Array<{ name: string; reason: string; at: number }> }>('GET', '/api/admin/paused').then((r) => r.players)
+export const apiUnpause = (player: string) => call<{ player: string }>('POST', '/api/admin/unpause', { player })

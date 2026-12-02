@@ -4,26 +4,6 @@ import {
   SphereGeometry, TextureLoader, TorusGeometry, type Texture
 } from 'three'
 
-/** A soft Santa hat that sits on the player's head (skin heads are 8 units wide). Shown when no hat item is worn. */
-function santaHat(): Group {
-  const hat = new Group()
-  const red = new MeshStandardMaterial({ color: 0xc8323c, roughness: 0.8 })
-  const white = new MeshStandardMaterial({ color: 0xf6f3ec, roughness: 1 })
-  const cone = new Mesh(new ConeGeometry(4.6, 9, 24, 1, true), red)
-  cone.position.set(0, 9.5, 0)
-  cone.rotation.z = -0.35
-  const brim = new Mesh(new TorusGeometry(4.6, 1.15, 12, 32), white)
-  brim.rotation.x = Math.PI / 2
-  brim.position.y = 5.2
-  const fill = new Mesh(new CylinderGeometry(4.6, 4.6, 1.2, 24), red)
-  fill.position.y = 5.6
-  const pom = new Mesh(new SphereGeometry(1.4, 16, 12), white)
-  pom.position.set(2.9, 13.4, 0)
-  hat.add(cone, fill, brim, pom)
-  hat.position.y = 0.4
-  return hat
-}
-
 interface HatModel { texture: string; textureSize: [number, number]; cubes: Array<{ from: number[]; size: number[]; uv: number[] }> }
 
 /**
@@ -93,7 +73,6 @@ export interface Look { cape?: string | null; hat?: string | null }
 /** One 3D player. `facing` picks where it sways: toward the tree (home) or turning to show the cape (wardrobe). */
 export class SkinView {
   readonly viewer: SkinViewer
-  private santa = santaHat()
   private hat: Group | null = null
   private hatUrl: string | null = null
   private capeUrl: string | null = null
@@ -119,7 +98,6 @@ export class SkinView {
     v.controls.enablePan = false
     v.globalLight.intensity = 2.2
     v.cameraLight.intensity = 0.6
-    v.playerObject.skin.head.add(this.santa)
     // Gentle sway so the face stays visible; "turn" swings round to show the cape too. Drag still orbits.
     const sway = (t: number) => {
       if (!this.alive) return
@@ -146,7 +124,6 @@ export class SkinView {
       if (!this.alive || this.hatUrl !== hat) return
       this.hat = g
       if (g) this.viewer.playerObject.skin.head.add(g)
-      this.santa.visible = !g
     }
   }
 

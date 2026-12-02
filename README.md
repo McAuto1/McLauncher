@@ -5,18 +5,32 @@ The launcher for **La Gran Serie**, a Christmas SMP between friends (Minecraft 2
 | Folder | What it is |
 |---|---|
 | `launcher/` | Electron app. Microsoft sign-in, downloads Java + Minecraft + Fabric, locks the modpack, gets a join ticket from the server, launches straight into the server. Advent cases, Wardrobe, friends' profile cards, dev tools for YesDrip. |
-| `companion-mod/` | Fabric client mod. On join it sends the ticket plus a report (mod ids, SHA-1 of every mod jar, selected resource packs, Java agents). Draws everyone's McLauncher capes, hats and name colors in game. Blocks the resource pack screen. |
+| `companion-mod/` | Fabric client mod. On join it sends the ticket plus a report (mod ids, SHA-1 of every mod jar, selected resource packs, Java agents). Draws everyone's McLauncher capes, hats and name colors in game. Blocks the resource pack screen. Adds the **La Gran Serie** button to the title screen and paints the menus in the launcher's colors. |
 | `server-plugin/` | Paper plugin "McLauncherGuard". Checks the join report and kicks bad clients. Runs McLauncher's web API on the Minecraft port (web requests are told apart from players by their first bytes): sign-in, tickets, advent cases, items, cards. Sends cosmetics to players and draws trails. |
 | `server-local/` | Run the server on this PC for testing: `start.bat` gets Paper 26.3, copies the plugin, makes a secret. Data stays in `server-local/data` (not committed). Moving to a real host: `MIGRATION.md`. |
 | `server-setup/` | Free Oracle Cloud server: step-by-step guide (`ORACLE.md`) and `oracle-setup.sh` (Java, Paper, plugin, secret, firewall, service, backups). |
 | `modpack/` | `manifest.json` (the allowed files), `content.json` (advent events, news, friends, launcher layout), `files/`, `cosmetics/` (item catalog, cape and hat art), and `fabric/`: a copy of Fabric Loader 0.20.1 and its libraries (`make-fabric-mirror.mjs`), used when Fabric's servers can't be reached (Spain blocks some Cloudflare IPs during football matches). |
 
+## Whitelist
+
+Minecraft 26.3 turns the whitelist on by default, so only listed players can join, even with McLauncher. Add each friend once in the server console: `whitelist add NAME` (and `op NAME` for admins).
+
 ## How the check works
 
-1. Player presses **Play**. McLauncher makes `mods/`, `resourcepacks/` and `shaderpacks/` match `manifest.json` exactly (extra files get deleted), turns off any resource pack loaded from a file, and rewrites the Fabric version file so nobody can add JVM arguments.
+1. Player presses **Play**. McLauncher empties the game folder's `mods/`, `resourcepacks/` and `shaderpacks/` (the game folder is McLauncher's own, never `.minecraft`, so extra files there are just deleted and listed in the log). The modpack itself lives outside the game folder, in `%APPDATA%\.mclauncher\pack`, and Fabric loads it from there (`-Dfabric.addMods`). McLauncher also turns off any resource pack loaded from a file and rewrites the Fabric version file so nobody can add JVM arguments.
 2. McLauncher asks the plugin's API for a **join ticket**. The API only gives one after Mojang confirms the account (same handshake a Minecraft server uses), and signs it with a secret only the server knows.
 3. The companion mod sends the ticket and its report when the player joins.
 4. McLauncherGuard checks the signature, UUID, age, modpack version, that every mod jar matches the manifest byte for byte, that no resource pack comes from a file, and that no Java agent is attached. No message within a few seconds = kick.
+
+### Paused accounts
+
+These count as tampering, and **pause the account** until an admin unpauses it:
+
+- A file in McLauncher's `pack` folder that McLauncher didn't download, or one changed after it did.
+- A file added, changed or removed in `mods/`, `resourcepacks/`, `shaderpacks/` or `pack/` while the game runs (McLauncher also closes the game).
+- Joining with a valid ticket but other mods, file resource packs or Java agents (the game was started by McLauncher, then changed).
+
+A paused player can't get a join ticket and gets kicked on join. McLauncher shows **PAUSED** with the reason. Unpause from McLauncher's dev tools (**Paused accounts**) or the server console: `mclauncher paused` lists them, `mclauncher unpause NAME` clears one. Turn it off with `pause-on-tamper: false` in the plugin's config.
 
 **Limits, honestly:** a determined cheater can rebuild the companion mod to lie in its report. These checks stop the normal ways (dropping in a hacked client, an x-ray pack, an injector). Keep server-side protection too:
 
@@ -26,11 +40,20 @@ The launcher for **La Gran Serie**, a Christmas SMP between friends (Minecraft 2
 
 ## Advent cases and items
 
-- 32 doors, Dec 1 to Jan 1. One case per door: **Aurora** (best) on Dec 24, 25, 31 and Jan 1, **Star** on Sundays, **Frost** on Saturdays, **Snow** on other days. Missed doors stay open. Doors unlock at midnight in the plugin's `timezone`.
+- 28 doors, 4 weeks from Dec 14 to Jan 10 (plugin config: `advent-start`, `advent-days`). Each door shows the present it holds. One case per door: **Aurora** on Dec 24, 25, 31 and Jan 1, **Star** on Sundays, **Frost** on Saturdays, **Snow** on other days. Missed doors stay open. Doors unlock at midnight in the plugin's `timezone`.
 - The server rolls every case and saves the result in `plugins/McLauncherGuard/players/`. The launcher only shows the animation.
 - Items: capes, hats, name colors, particle trails, profile cards. All in `modpack/cosmetics/catalog.json`.
 - **Your own capes (5 empty slots, `cape_custom_1` to `cape_custom_5`):** draw on `modpack/cosmetics/capes/TEMPLATE.png` (512x256, the 64x32 cape layout at 8x), save as `capes/custom-1.png` etc., then in `catalog.json` set the item's `name`, `texture` and `"enabled": true`.
 - Regenerate the built-in art: `cd launcher; npx electron scripts/cosmetics/make.cjs --force`
+
+## In the game
+
+- **La Gran Serie button**, at the top of the title screen. Joins the server straight away. McLauncher writes the address to `config/mclauncher-server.json` on every Play, so it never shows on screen or in the server list (a player who digs through the game folder can still find it). Started without McLauncher, the button is greyed out. The game opens on the title screen; it no longer joins on its own.
+- **Menus in the launcher's colors**: midnight blue buttons, lantern gold outline on hover, creeper green ticks, darker blue menu backgrounds. Same pixel style as Minecraft. The art is drawn by `companion-mod/scripts/make-gui.py` (run it again after changing colors, then rebuild the mod).
+- **Advent toast**: when a door is ready (or older ones are still shut), a toast with a present pops up once the game has loaded, and again after midnight if a new door opens while you play. McLauncher writes the calendar and your opened doors to `config/mclauncher-advent.json` on Play and after every door, so the toast stops once you open them. Midnight is the server's time zone.
+- **Countdown** above the title screen logo: days to Christmas, then to New Year, with hours and minutes on Christmas Eve and New Year's Eve. From November 1 to January 1, on the player's own clock.
+- Advancement, system and "now playing" toasts use the launcher's colors too. Texts are in English and Spanish (`companion-mod/src/main/resources/assets/mclauncher/lang`), picked from the game's language.
+- **Your own look, even offline**: McLauncher also writes your base skin and equipped items to `config/mclauncher-cosmetics.json`, so you see your cape and hat in third person and in the inventory before the server sends everyone's looks.
 
 ## Music
 
@@ -42,7 +65,7 @@ No music files ship with McLauncher. Everything comes from Minecraft's own game 
 
 ## Dev tools (YesDrip only)
 
-The wrench in the left rail. Hide scene pieces, show/hide/reorder tabs, give cases or items to anyone, preview a case opening, fire the easter eggs. **Copy UI settings** puts `{"ui": {...}}` on the clipboard: paste it into `modpack/content.json` to make it everyone's default. Admins for the give buttons are the plugin's `admins` list.
+The wrench in the left rail. Hide scene pieces, show/hide/reorder tabs, give cases or items to anyone, preview a case opening, fire the easter eggs, unpause accounts. **Test profile** plays as a made-up player who owns every item (try capes, hats and cards, open doors), and **Test friends** adds made-up players to the Friends tab and the tree. Both stay on this PC; nothing reaches the server. **Copy UI settings** puts `{"ui": {...}}` on the clipboard: paste it into `modpack/content.json` to make it everyone's default. Admins for the give buttons are the plugin's `admins` list.
 
 ## Before you ship
 
@@ -51,7 +74,7 @@ The wrench in the left rail. Hide scene pieces, show/hide/reorder tabs, give cas
 3. **GitHub repo.** Push this folder to `McAuto1/McLauncher` (public, branch `main`). All URLs already point there.
 4. **Time zone.** `Europe/Madrid` (plugin `config.yml` -> `timezone`).
 5. **Azure app.** Register an app in Azure (personal Microsoft accounts, redirect `https://login.microsoftonline.com/common/oauth2/nativeclient`), then submit its client ID to Mojang's review form (https://aka.ms/mce-reviewappid). Put the approved ID in `azureClientId`. Approval can take a while, so do this first.
-6. **Mods.** Put the jars in `modpack/files/mods/` (plus the built companion mod), run `node modpack/make-manifest.mjs 2026.12.4`, and add each mod id to `allowed-mods` in the plugin config.
+6. **Mods.** Put the jars in `modpack/files/mods/` (plus the built companion mod), run `node modpack/make-manifest.mjs 2026.12.5`, and add each mod id to `allowed-mods` in the plugin config.
 
 ## Build
 

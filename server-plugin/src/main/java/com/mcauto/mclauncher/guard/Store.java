@@ -27,6 +27,9 @@ public final class Store {
 		public Map<String, Integer> bonus = new LinkedHashMap<>();
 		/** slot -> itemId. */
 		public Map<String, String> equipped = new LinkedHashMap<>();
+		/** Why the account was paused for tampering (null = not paused). Only an admin can clear it. */
+		public String paused;
+		public long pausedAt;
 	}
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -69,6 +72,21 @@ public final class Store {
 	}
 
 	public Collection<PlayerData> all() { return cache.values(); }
+
+	/** Pause an account. Keeps the first reason if it is already paused. Returns true if it was not paused before. */
+	public synchronized boolean pause(PlayerData d, String reason, long now) {
+		if (d.paused != null) return false;
+		d.paused = reason.length() > 400 ? reason.substring(0, 400) : reason;
+		d.pausedAt = now;
+		save(d);
+		return true;
+	}
+
+	public synchronized void unpause(PlayerData d) {
+		d.paused = null;
+		d.pausedAt = 0;
+		save(d);
+	}
 
 	public synchronized void save(PlayerData d) {
 		try {

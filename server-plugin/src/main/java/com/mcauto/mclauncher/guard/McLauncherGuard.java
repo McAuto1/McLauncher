@@ -32,6 +32,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.MonthDay;
 import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -50,6 +51,8 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 
 	private TicketVerifier verifier;
 	private volatile Set<String> jarHashes = Set.of();
+	/** Jar hashes of the modpack before the last update, so players who started the game just before it still get in. */
+	private volatile Set<String> previousJarHashes = Set.of();
 	private volatile Catalog catalog;
 	private volatile Cases cases;
 	private Store store;
@@ -95,7 +98,11 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 			getConfig().getLong("max-ticket-age-hours", 12) * 3600,
 			getConfig().getString("modpack-version", ""),
 			new HashSet<>(getConfig().getStringList("allowed-mods")),
-			() -> jarHashes);
+			() -> {
+				Set<String> all = new HashSet<>(jarHashes);
+				all.addAll(previousJarHashes);
+				return all;
+			});
 		setCatalog(readCatalogFallback());
 		getServer().getScheduler().runTaskAsynchronously(this, this::fetchRemote);
 	}
@@ -115,7 +122,14 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 	private void setCatalog(String json) {
 		Catalog c = new Catalog(json);
 		catalog = c;
-		cases = new Cases(c, getConfig().getInt("season-year", 2026));
+		MonthDay start;
+		try {
+			start = MonthDay.parse("--" + getConfig().getString("advent-start", "12-14"));
+		} catch (RuntimeException e) {
+			getLogger().warning("advent-start must look like 12-14. Using December 14.");
+			start = MonthDay.of(12, 14);
+		}
+		cases = new Cases(c, getConfig().getInt("season-year", 2026), start, getConfig().getInt("advent-days", 28));
 	}
 
 	private String get(String url) throws IOException, InterruptedException {
@@ -129,7 +143,11 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 		String manifestUrl = getConfig().getString("manifest-url", "");
 		if (!manifestUrl.isBlank()) {
 			try {
-				jarHashes = Set.copyOf(TicketVerifier.jarHashes(get(manifestUrl)));
+				Set<String> fresh = Set.copyOf(TicketVerifier.jarHashes(get(manifestUrl)));
+				if (!fresh.equals(jarHashes)) {
+					if (!jarHashes.isEmpty()) previousJarHashes = jarHashes;
+					jarHashes = fresh;
+				}
 				getLogger().info("Modpack manifest loaded: " + jarHashes.size() + " allowed mod files.");
 			} catch (Exception e) {
 				getLogger().warning("Couldn't load the modpack manifest (" + e.getMessage() + "). Mod files are only checked by id until it loads.");
@@ -160,6 +178,11 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 				@Override public boolean isOnline(String uuid) {
 					for (UUID u : verified) if (Store.clean(u.toString()).equals(uuid)) return true;
 					return false;
+				}
+				@Override public void paused(String uuid, String reason) {
+					getServer().getScheduler().runTask(McLauncherGuard.this, () -> {
+						for (Player p : getServer().getOnlinePlayers()) if (Store.clean(p.getUniqueId().toString()).equals(uuid)) kick(p, "paused", reason);
+					});
 				}
 			});
 		boolean shared = getConfig().getBoolean("api.share-minecraft-port", true);
@@ -230,6 +253,23 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 		final TicketVerifier.Result result = r;
 		player.getScheduler().run(this, task -> {
 			String detail = String.join(", ", result.bad());
+			Store.PlayerData d = data(player);
+			if (d.paused != null) {
+				kick(player, "paused", d.paused);
+				return;
+			}
+			// The ticket was valid, so McLauncher started this game, yet it loaded other mods, packs or tools: tampering.
+			boolean tamper = switch (result.status()) { case BAD_MODS, BAD_PACKS, BAD_CLIENT -> true; default -> false; };
+			if (tamper && getConfig().getBoolean("pause-on-tamper", true)) {
+				String why = "joined with " + switch (result.status()) {
+					case BAD_MODS -> "mods that aren't in the modpack: ";
+					case BAD_PACKS -> "resource packs from files: ";
+					default -> "extra Java tools: ";
+				} + detail;
+				if (store.pause(d, why, Instant.now().getEpochSecond())) getLogger().warning(player.getName() + " paused, " + why);
+				kick(player, "paused", why);
+				return;
+			}
 			switch (result.status()) {
 				case OK -> {
 					if (verified.add(player.getUniqueId())) afterVerified(player);
@@ -340,6 +380,27 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 		if (args.length == 1 && args[0].equalsIgnoreCase("reload")) {
 			loadAll();
 			sender.sendMessage("McLauncherGuard reloaded. Manifest and catalog are loading in the background.");
+			return true;
+		}
+		if (args.length == 1 && args[0].equalsIgnoreCase("paused")) {
+			int n = 0;
+			for (Store.PlayerData d : store.all()) {
+				if (d.paused == null) continue;
+				sender.sendMessage(d.name + ": " + d.paused);
+				n++;
+			}
+			if (n == 0) sender.sendMessage("Nobody is paused.");
+			return true;
+		}
+		if (args.length == 2 && args[0].equalsIgnoreCase("unpause")) {
+			Store.PlayerData d = store.findByName(args[1]);
+			if (d == null) {
+				sender.sendMessage("No McLauncher player called " + args[1] + ".");
+				return true;
+			}
+			store.unpause(d);
+			sender.sendMessage(d.name + " can play again.");
+			getLogger().info(sender.getName() + " unpaused " + d.name);
 			return true;
 		}
 		if (args.length == 1 && args[0].equalsIgnoreCase("status")) {

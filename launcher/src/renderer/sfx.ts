@@ -3,6 +3,8 @@ let ctx: AudioContext | null = null
 let master: GainNode | null = null
 let enabled = true
 let volume = 0.6
+/** When the last sound started. The general button click stays quiet if a button already played its own sound. */
+let lastAt = -1e9
 
 function audio(): { ctx: AudioContext; out: GainNode } | null {
   if (!enabled) return null
@@ -14,6 +16,7 @@ function audio(): { ctx: AudioContext; out: GainNode } | null {
     master.connect(comp).connect(ctx.destination)
   }
   if (ctx.state === 'suspended') ctx.resume()
+  lastAt = performance.now()
   return { ctx, out: master! }
 }
 
@@ -173,7 +176,13 @@ export const sfx = {
   },
   tab(): void {
     sfx.click()
-    sleigh(0.02, 0.03)
+  },
+  /** The click every button makes, unless it already played its own sound for this press. */
+  buttonClick(): void {
+    const pressed = performance.now()
+    setTimeout(() => {
+      if (lastAt < pressed - 1) sfx.click()
+    }, 0)
   },
   jingle(): void {
     for (let i = 0; i < 9; i++) sleigh(i * 0.045 + Math.random() * 0.02, 0.045)
@@ -191,8 +200,7 @@ export const sfx = {
     bell(311.1, 0.16, 0.14, 1.2)
   },
   door(): void {
-    sfx.click()
-    bell(1760, 0.03, 0.06, 0.8)
+    bell(1760, 0, 0.07, 0.8)
   },
   /** Creeper fuse: rising hiss. */
   hiss(): void {

@@ -37,10 +37,18 @@ api:
 admins:
   - YesDrip
 
-# The advent calendar runs December 1 of this year to January 1 of the next.
+# The advent calendar: advent-days doors, one a day, from advent-start (month-day) of season-year.
+# Default: 28 doors (4 weeks) from December 14 to January 10.
 season-year: 2026
+advent-start: "12-14"
+advent-days: 28
 # Doors open at midnight in this time zone. Examples: Europe/Madrid, America/Mexico_City, UTC.
 timezone: "Europe/Madrid"
+
+# Pause an account when McLauncher catches someone changing its mods or packs, or a game joins with
+# mods, resource packs or Java tools that McLauncher didn't start it with. Unpause with /mclauncher unpause <name>
+# or from McLauncher's dev tools.
+pause-on-tamper: true
 
 kick-messages:
   no-launcher: "<red>Join La Gran Serie with McLauncher.</red>"
@@ -48,3 +56,4 @@ kick-messages:
   bad-mods: "<red>These mods aren't allowed or were changed: <mods>. Press Play in McLauncher to fix them.</red>"
   bad-packs: "<red>Resource packs aren't allowed on La Gran Serie: <mods></red>"
   bad-client: "<red>Your game was started with extra tools McLauncher doesn't allow: <mods></red>"
+  paused: "<red>This account is paused (<mods>). Ask an admin to unpause it.</red>"

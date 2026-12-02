@@ -20,11 +20,11 @@ import { buildLights } from './scene/lights'
 import { buildFrost } from './scene/frost'
 import { setFriendOrnaments } from './scene/tree'
 import { hideSkin, pauseSkin, setHomeLook, showSkin, type Look } from './skin'
-import { caseById, caseForDoor, cardHtml, cos, gradientText, itemById, L, media, myCard, today } from './cosmetics'
+import { caseById, caseForDoor, cardHtml, cos, doors, gradientText, itemById, L, media, myCard, today } from './cosmetics'
 import { renderAdvent, type AdventCtx } from './advent'
 import { renderWardrobe, wardrobeVisible, type WardrobeCtx } from './wardrobe'
 import { playCase, rollLocal } from './caseOpen'
-import { applyUi, DEFAULT_UI, isDev, localUi, normalizeUi, renderDev, saveLocalUi, type DevCtx } from './devtools'
+import { applyUi, DEFAULT_UI, fake, fakeMe, fakePlayers, isDev, localUi, normalizeUi, renderDev, saveFake, saveLocalUi, type DevCtx } from './devtools'
 import { initEggs, renderSecretCount, showDriller, showLumen, showMoon } from './eggs'
 
 declare global { interface Window { ml: Api } }
@@ -75,12 +75,11 @@ function toast(text: string, action?: { label: string; run: () => void }): void 
   if (!action) toastTimer = window.setTimeout(() => (el.hidden = true), 3200)
 }
 
-// ---------- click sound (only on click, never on hover) ----------
+// ---------- click sound (only on click, never on hover; one sound per press) ----------
 document.addEventListener('click', (e) => {
   const b = (e.target as Element).closest('button')
   if (!b || b.disabled) return
-  if (b.id === 'btn-play' || b.id === 'logo' || b.classList.contains('door') || b.getAttribute('role') === 'tab') return
-  sfx.click()
+  sfx.buttonClick()
 })
 
 // ---------- window ----------
@@ -120,6 +119,17 @@ allTabs().forEach((tab) => {
 })
 
 // ---------- account ----------
+/** Who the launcher shows: the signed-in account, or YesDrip's test profile from the dev tools. */
+const who = (): Account | null => (account && fake.profile ? { ...account, name: fake.profile.name, uuid: fake.profile.name } : account)
+
+function renderIdentity(): void {
+  const a = who()
+  $('profile-name').textContent = a ? a.name : t('account.none')
+  const img = $<HTMLImageElement>('profile-head')
+  img.hidden = !a
+  if (a) img.src = head(a.uuid, 40)
+}
+
 function showAccount(a: Account | null): void {
   if (a?.uuid !== account?.uuid) {
     cos.me = null
@@ -127,12 +137,9 @@ function showAccount(a: Account | null): void {
   }
   account = a
   show('login', !a)
-  $('profile-name').textContent = a ? a.name : t('account.none')
-  const img = $<HTMLImageElement>('profile-head')
-  img.hidden = !a
+  renderIdentity()
   $('btn-switch').hidden = !a
   $('btn-dev').hidden = !isDev(a?.name)
-  if (a) img.src = head(a.uuid, 40)
   if (a) showSkin(scene.playerSlot, a.skin, a.slim)
   else hideSkin(scene.playerSlot)
   if (view.dataset.page === 'wardrobe') wardrobeVisible(true, wardrobeCtx)
@@ -179,6 +186,12 @@ async function refreshMe(): Promise<void> {
     renderCosmetics()
     return
   }
+  if (fake.profile) {
+    cos.me = fakeMe(today())
+    cos.meError = ''
+    renderCosmetics()
+    return
+  }
   const who = account.uuid
   const r: Result<Me> = await ml.me()
   if (account?.uuid !== who) return
@@ -195,10 +208,11 @@ async function refreshMe(): Promise<void> {
 async function refreshCatalog(): Promise<void> {
   const c: Catalog | null = await ml.catalog()
   if (c) cos.catalog = c
-  const p: Result<{ today: string; firstDoor: string }> = await ml.apiPing()
+  const p: Result<{ today: string; firstDoor: string; lastDoor: string }> = await ml.apiPing()
   if (p.ok) {
     cos.today = p.data.today
     cos.firstDoor = p.data.firstDoor
+    cos.lastDoor = p.data.lastDoor
   }
 }
 
@@ -210,6 +224,16 @@ async function refreshPlayers(): Promise<void> {
 }
 
 async function equip(slot: Slot, item: string | null): Promise<void> {
+  if (fake.profile) {
+    if (item) fake.profile.equipped[slot] = item
+    else delete fake.profile.equipped[slot]
+    saveFake()
+    cos.me = fakeMe(today())
+    sfx.jingle()
+    toast(item ? t('wardrobe.saved') : t('wardrobe.removed'))
+    renderCosmetics()
+    return
+  }
   const r: Result<Record<string, string>> = await ml.equip(slot, item)
   if (!r.ok) {
     sfx.error()
@@ -223,6 +247,18 @@ async function equip(slot: Slot, item: string | null): Promise<void> {
 }
 
 async function openCase(req: { door: string } | { bonus: string }): Promise<void> {
+  if (fake.profile) {
+    // Test profile: roll on this PC with the case's odds, nothing reaches the server.
+    if (!('door' in req)) return
+    const c = caseForDoor(req.door)
+    const it = c && rollLocal(c.id)
+    if (!c || !it) return
+    fake.profile.doors[req.door] = it.id
+    saveFake()
+    await playCase({ caseId: c.id, item: it.id, duplicate: false, canEquip: true, onEquip: (x) => equip(x.type, x.id) })
+    await refreshMe()
+    return
+  }
   const r: Result<OpenResult> = await ml.openCase(req)
   if (!r.ok) {
     sfx.error()
@@ -244,16 +280,18 @@ const adventCtx: AdventCtx = {
   event: (date) => (date.slice(5, 7) === '12' ? content?.advent.find((a) => a.day === Number(date.slice(8))) : undefined),
   open: openCase
 }
-const wardrobeCtx: WardrobeCtx = { account: () => account, equip, look, lookBase: media('') }
+const wardrobeCtx: WardrobeCtx = { account: who, equip, look, lookBase: media('') }
 
 function renderProfile(): void {
   const nameEl = $('profile-name')
   nameEl.setAttribute('style', account ? gradientText(itemById(cos.me?.equipped.name)?.colors) : '')
-  if (!$('profile-pop').hidden && account) $('profile-pop-card').innerHTML = cardHtml(myCard(account.name, account.uuid))
+  const a = who()
+  if (!$('profile-pop').hidden && a) $('profile-pop-card').innerHTML = cardHtml(myCard(a.name, a.uuid))
 }
 
 function renderCosmetics(): void {
   if (!content) return
+  renderPlay()
   renderAdvent(adventCtx)
   renderWardrobe(wardrobeCtx)
   renderToday()
@@ -267,7 +305,8 @@ function toggleProfile(on: boolean = $('profile-pop').hidden === true): void {
   if (!account) return
   show('profile-pop', on)
   if (on) {
-    $('profile-pop-card').innerHTML = cardHtml(myCard(account.name, account.uuid))
+    const a = who()!
+    $('profile-pop-card').innerHTML = cardHtml(myCard(a.name, a.uuid))
     $('btn-pop-wardrobe').focus()
   }
 }
@@ -297,7 +336,7 @@ function renderToday(): void {
   const date = today()
   const ev = adventCtx.event(date)
   const c = caseForDoor(date)
-  const waiting = c && cos.me && !cos.me.doors[date] && date.slice(5, 7) !== '11'
+  const waiting = c && cos.me && !cos.me.doors[date] && doors().includes(date)
   $('today-event').textContent = ev ? ev.title : waiting ? L(c.name) : t('today.none')
   $('today-detail').textContent = ev?.detail ?? (waiting ? t('advent.open') : content.news[0] ?? '')
 }
@@ -316,18 +355,22 @@ function renderStatus(): void {
 async function refreshStatus(): Promise<void> {
   status = await ml.status()
   renderStatus()
-  setFriendOrnaments(status!.names)
+  renderOrnaments()
   renderFriends()
+}
+function renderOrnaments(): void {
+  setFriendOrnaments([...(status?.names ?? []), ...fake.friends.filter((f) => f.online).map((f) => f.name)])
 }
 
 // ---------- friends ----------
 function renderFriends(): void {
   if (!content) return
   const online = new Set(status?.names ?? [])
-  const mine = account?.name
+  const mine = who()?.name
   const grid = $('friend-list')
-  if (cos.playersOk) {
-    const list = cos.players
+  const tests = fakePlayers()
+  if (cos.playersOk || tests.length) {
+    const list = [...(cos.playersOk ? cos.players : []), ...tests]
       .filter((p) => p.name !== mine)
       .map((p) => ({ ...p, online: p.online || online.has(p.name) }))
       .sort((a, b) => Number(b.online) - Number(a.online) || b.lastSeen - a.lastSeen)
@@ -341,7 +384,6 @@ function renderFriends(): void {
       ? names.map((n) => cardHtml({ name: n, uuid: n, equipped: {}, online: online.has(n) })).join('')
       : `<p class="muted">${esc(t('friends.empty'))}</p>`
   }
-  $('santa-note').textContent = content.secretSanta.note
 }
 
 // ---------- mods (read only: what the locked modpack contains) ----------
@@ -411,10 +453,17 @@ function renderPlay(): void {
   btn.classList.toggle('busy', gameState === 'busy')
   btn.classList.toggle('running', gameState === 'running')
   btn.classList.toggle('signin', !account && gameState === 'idle')
-  btn.disabled = gameState !== 'idle'
+  const testing = !!(account && fake.profile)
+  const paused = !testing && !!cos.me?.paused
+  btn.disabled = gameState !== 'idle' || testing || paused
+  btn.classList.toggle('blocked', gameState === 'idle' && (testing || paused))
   $('play-label').textContent =
-    gameState === 'busy' ? lastStep || '…' : gameState === 'running' ? t('play.running') : account ? t('play') : t('play.signin')
-  if (gameState === 'idle') {
+    gameState === 'busy' ? lastStep || '…' : gameState === 'running' ? t('play.running') : testing ? t('play.testing') : paused ? t('play.paused') : account ? t('play') : t('play.signin')
+  if (gameState === 'idle' && (testing || paused)) {
+    $('play-fill').style.width = '0'
+    $('play-note').classList.toggle('err', paused)
+    $('play-note').textContent = testing ? t('play.testingNote') : t('play.pausedNote', { reason: cos.me?.paused ?? '' })
+  } else if (gameState === 'idle') {
     $('play-fill').style.width = '0'
     const note = $('play-note')
     if (!note.classList.contains('err')) note.textContent = t('play.version', { mc: mcVersion })
@@ -464,7 +513,8 @@ $('btn-play').onclick = async () => {
   $('play-note').classList.remove('err')
   $('play-note').textContent = t('play.version', { mc: mcVersion })
   renderPlay()
-  const res = await ml.launch()
+  const res: { ok: boolean; error?: string; paused?: boolean } = await ml.launch()
+  if (!res.ok && res.paused) refreshMe()
   if (!res.ok) {
     gameState = 'idle'
     sfx.error()
@@ -473,6 +523,13 @@ $('btn-play').onclick = async () => {
     renderPlay()
   }
 }
+
+// McLauncher closed the game because files changed while it ran. The server has paused the account.
+ml.onTampered(() => {
+  sfx.error()
+  toast(t('guard.closed'))
+  refreshMe()
+})
 
 $('btn-crash-close').onclick = () => show('crash', false)
 $('btn-crash-log').onclick = () => {
@@ -651,7 +708,23 @@ const devCtx: DevCtx = {
       showLumen()
     }
   },
-  close: () => closeDev()
+  close: () => closeDev(),
+  fakeChanged: () => {
+    renderIdentity()
+    renderOrnaments()
+    refreshMe()
+    renderFriends()
+  },
+  paused: async () => {
+    const r: Result<Array<{ name: string; reason: string; at: number }>> = await ml.pausedList()
+    if (!r.ok) throw new Error(r.error)
+    return r.data
+  },
+  unpause: async (player) => {
+    const r: Result<{ player: string }> = await ml.unpause(player)
+    if (!r.ok) throw new Error(r.error)
+    return `${r.data.player} can play again.`
+  }
 }
 function openDev(): void {
   if (!isDev(account?.name)) return
@@ -706,7 +779,7 @@ function renderLocalized(): void {
   renderMods()
   renderSecretCount()
   music.onChange()
-  $('profile-name').textContent = account ? account.name : t('account.none')
+  renderIdentity()
 }
 
 // ---------- start ----------

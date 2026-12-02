@@ -84,6 +84,25 @@ public final class Cosmetics {
 
 	static void clear() {
 		players.clear();
+		loadLocal();
+	}
+
+	/**
+	 * Your own look from McLauncher (config/mclauncher-cosmetics.json, written on every Play), so you see your
+	 * cape and hat in singleplayer and before the server's list arrives. The server's list wins once it comes.
+	 */
+	static void loadLocal() {
+		try {
+			java.nio.file.Path file = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("mclauncher-cosmetics.json");
+			if (!java.nio.file.Files.exists(file)) return;
+			JsonObject o = JsonParser.parseString(java.nio.file.Files.readString(file)).getAsJsonObject();
+			if (o.has("base")) setBase(o.get("base").getAsString());
+			UUID uuid = parseUuid(str(o, "uuid") == null ? "" : str(o, "uuid"));
+			JsonObject eq = o.has("equipped") && o.get("equipped").isJsonObject() ? o.getAsJsonObject("equipped") : null;
+			if (uuid != null && eq != null) players.putIfAbsent(uuid, new Equip(str(eq, "cape"), str(eq, "hat"), str(eq, "name")));
+		} catch (Exception e) {
+			Companion.LOG.warn("Could not read your McLauncher look", e);
+		}
 	}
 
 	private static synchronized void setBase(String url) {

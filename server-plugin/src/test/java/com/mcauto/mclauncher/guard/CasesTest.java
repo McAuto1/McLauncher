@@ -19,12 +19,20 @@ class CasesTest {
 		return new Catalog(Files.readString(Path.of("../modpack/cosmetics/catalog.json")));
 	}
 
-	@Test void doorsRunFromDecemberFirstToNewYear() throws IOException {
+	@Test void fourWeeksFromDecemberFourteenth() throws IOException {
 		Cases c = new Cases(catalog(), 2026);
-		assertTrue(c.isDoor(LocalDate.of(2026, 12, 1)));
-		assertTrue(c.isDoor(LocalDate.of(2027, 1, 1)));
-		assertFalse(c.isDoor(LocalDate.of(2027, 1, 2)));
-		assertFalse(c.isDoor(LocalDate.of(2026, 11, 30)));
+		assertEquals(LocalDate.of(2026, 12, 14), c.firstDoor());
+		assertEquals(LocalDate.of(2027, 1, 10), c.lastDoor());
+		assertTrue(c.isDoor(LocalDate.of(2026, 12, 14)));
+		assertTrue(c.isDoor(LocalDate.of(2027, 1, 10)));
+		assertFalse(c.isDoor(LocalDate.of(2027, 1, 11)));
+		assertFalse(c.isDoor(LocalDate.of(2026, 12, 13)));
+	}
+
+	@Test void startAndLengthComeFromConfig() throws IOException {
+		Cases c = new Cases(catalog(), 2026, java.time.MonthDay.of(12, 1), 32);
+		assertEquals(LocalDate.of(2026, 12, 1), c.firstDoor());
+		assertEquals(LocalDate.of(2027, 1, 1), c.lastDoor());
 	}
 
 	@Test void bestCaseOnSpecialDaysThenSundayThenSaturday() throws IOException {

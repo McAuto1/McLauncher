@@ -2,16 +2,17 @@ import { app, BrowserWindow, clipboard, ipcMain, net, protocol, shell } from 'el
 import { basename, extname, join, normalize } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { createWriteStream, renameSync } from 'node:fs'
 import { autoUpdater } from 'electron-updater'
-import { CONFIG, DEFAULT_SETTINGS, type Content, type ModEntry, type Result, type Settings, type Track } from '../shared/config'
+import { CONFIG, DEFAULT_SETTINGS, type Content, type LaunchStep, type ModEntry, type Result, type Settings, type Track } from '../shared/config'
 import { DEFAULT_CONTENT } from '../shared/defaultContent'
 import { login, logout, restore } from './auth'
-import { launch, rootDir } from './game'
+import { launch, refreshAdvent, rootDir, Tampered } from './game'
 import { pingServer } from './status'
 import { getJson, sha1File } from './net'
-import { syncModpack, type Manifest } from './modpack'
+import { clearManaged, getManifest, lastManifest, packDir, syncPack, type Manifest } from './modpack'
 import { sanitizeOptions } from './ticket'
-import { apiEquip, apiGive, apiGrant, apiMe, apiOpen, apiPing, apiPlayers, forgetApiSession } from './api'
+import { apiEquip, apiGive, apiGrant, apiMe, apiOpen, apiPaused, apiPing, apiPlayers, apiUnpause, forgetApiSession } from './api'
 import { cosmeticsResponse, loadCatalog } from './cosmetics'
 import { mcSongFile, mcTracks } from './mcmusic'
 
@@ -77,7 +78,18 @@ function createWindow(): void {
 const send = (channel: string, data: unknown) => win?.webContents.send(channel, data)
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
+/** McLauncher's own log file: %APPDATA%\McLauncher\launcher.log (last Play only, plus the one before as .old). */
+const logFile = () => join(app.getPath('userData'), 'launcher.log')
+let logStream: ReturnType<typeof createWriteStream> | null = null
+function startLogFile(): void {
+  logStream?.end()
+  try { renameSync(logFile(), logFile() + '.old') } catch { /* first run */ }
+  logStream = createWriteStream(logFile(), { flags: 'w' })
+  logStream.write(`McLauncher ${app.getVersion()} - ${new Date().toISOString()}\n`)
+}
+
 function pushLog(line: string): void {
+  logStream?.write(line + '\n')
   gameLog.push(line)
   if (gameLog.length > 3000) gameLog.splice(0, gameLog.length - 3000)
   send('game:log', line)
@@ -115,14 +127,13 @@ const KNOWN_MODS: Record<string, string> = { 'fabric-api': 'Fabric API', 'mclaun
 /** What the forced modpack contains, and whether the files on this PC match it byte for byte. */
 ipcMain.handle('modpack:list', async (): Promise<{ ok: boolean; version?: string; minecraft?: string; loader?: string; mods: ModEntry[] }> => {
   try {
-    const gameDir = join(rootDir(), 'instance')
-    const m = await getJson<Manifest>(CONFIG.manifestUrl).catch(async () =>
-      JSON.parse(await readFile(join(gameDir, 'mclauncher-manifest.json'), 'utf8')) as Manifest)
+    const m: Manifest | null = await getManifest(CONFIG.manifestUrl).catch(() => lastManifest(rootDir()))
+    if (!m) throw new Error('No modpack list yet')
     const mods = await Promise.all(m.files.filter((f) => f.path.startsWith('mods/')).map(async (f) => {
       const file = basename(f.path, '.jar')
       const cut = file.search(/-\d/)
       const id = cut > 0 ? file.slice(0, cut) : file
-      const local = await sha1File(join(gameDir, f.path))
+      const local = await sha1File(join(packDir(rootDir()), f.path))
       return {
         id,
         name: KNOWN_MODS[id] ?? id.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
@@ -142,13 +153,17 @@ ipcMain.handle('modpack:verify', async (): Promise<Result<{ version: string; rem
   if (running) return { ok: false, error: 'Close Minecraft first.' }
   try {
     const gameDir = join(rootDir(), 'instance')
-    const r = await syncModpack(gameDir, CONFIG.manifestUrl)
+    const m = await getManifest(CONFIG.manifestUrl)
+    const removed = await clearManaged(gameDir, m)
+    const r = await syncPack(rootDir(), m, CONFIG.manifestUrl)
+    if (r.tampered.length) return { ok: false, error: 'McLauncher’s own files were changed. Press Play to check your account.' }
     const packs = await sanitizeOptions(gameDir)
-    return { ok: true, data: { version: r.manifest.version, removed: r.removed, downloaded: r.downloaded, packs } }
+    return { ok: true, data: { version: m.version, removed, downloaded: r.downloaded, packs } }
   } catch (e) {
     return { ok: false, error: errMsg(e) }
   }
 })
+
 
 // ---- McLauncherGuard API: cases, items, cards ----
 const wrap = <A extends unknown[], T>(fn: (...a: A) => Promise<T>) =>
@@ -158,10 +173,17 @@ const wrap = <A extends unknown[], T>(fn: (...a: A) => Promise<T>) =>
 ipcMain.handle('api:ping', wrap(() => apiPing()))
 ipcMain.handle('api:me', wrap(() => apiMe()))
 ipcMain.handle('api:players', wrap(() => apiPlayers()))
-ipcMain.handle('api:open', wrap((req: { door: string } | { bonus: string }) => apiOpen(req)))
+ipcMain.handle('api:open', wrap(async (req: { door: string } | { bonus: string }) => {
+  const r = await apiOpen(req)
+  // The game may be open: tell the companion mod this door is done, so it stops saying it's ready.
+  if ('door' in req) refreshAdvent(join(rootDir(), 'instance')).catch(() => {})
+  return r
+}))
 ipcMain.handle('api:equip', wrap((slot: string, item: string | null) => apiEquip(slot, item)))
 ipcMain.handle('api:grant', wrap((player: string, caseId: string, count: number) => apiGrant(player, caseId, count)))
 ipcMain.handle('api:give', wrap((player: string, item: string) => apiGive(player, item)))
+ipcMain.handle('api:paused', wrap(() => apiPaused()))
+ipcMain.handle('api:unpause', wrap((player: string) => apiUnpause(player)))
 ipcMain.handle('cosmetics:catalog', () => loadCatalog())
 ipcMain.handle('clipboard:write', (_e, text: string) => clipboard.writeText(String(text)))
 
@@ -190,8 +212,21 @@ ipcMain.handle('game:launch', async () => {
   gameLog.length = 0
   try {
     const settings = await loadSettings()
-    const client = await launch(settings, (s) => send('launch:step', s), (p) => send('launch:progress', p), pushLog)
+    startLogFile()
+    const step = (s: LaunchStep) => {
+      if (s.state !== 'run') pushLog(`[step] ${s.state}: ${s.label}`)
+      send('launch:step', s)
+    }
+    let game: { kill: () => void } | null = null
+    const launched = await launch(settings, step, (p) => send('launch:progress', p), pushLog, (changes) => {
+      // Someone changed the mods or packs while the game ran: close it. The server pauses the account.
+      game?.kill()
+      send('guard:tampered', changes)
+    })
+    game = launched
+    const client = launched.client
     client.on('close', (code: number) => {
+      launched.stopGuard()
       running = false
       send('launch:closed', code)
       if (settings.closeOnLaunch && code === 0) app.quit()
@@ -203,7 +238,7 @@ ipcMain.handle('game:launch', async () => {
   } catch (e) {
     running = false
     pushLog(`[launcher] ${errMsg(e)}`)
-    return { ok: false, error: errMsg(e) }
+    return { ok: false, error: errMsg(e), paused: e instanceof Tampered }
   }
 })
 

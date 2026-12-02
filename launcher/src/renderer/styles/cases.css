@@ -3,39 +3,36 @@
   dev tools and easter eggs. Uses the tokens in tokens.css. Rarity color arrives as --r, case colors as --a/--b.
 */
 
-/* ---------- Advent: 32 doors ---------- */
+/* ---------- Advent: 4 weeks, one row per week ---------- */
 .advent-wrap { grid-template-columns: 1fr minmax(260px, 320px); }
-.advent { grid-template-columns: repeat(8, 1fr); gap: var(--s-2); align-content: start; }
+.advent { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--s-2); align-content: start; }
+.advent-wd { font-size: var(--fs-12); font-weight: 700; color: var(--text-3); text-align: center; text-transform: capitalize; padding-bottom: 2px; }
 .door {
-  font-size: var(--fs-18);
-  aspect-ratio: 1 / 1.08;
-  align-content: space-between;
-  justify-items: start;
-  padding: var(--s-2);
+  font-size: var(--fs-15);
+  aspect-ratio: 1 / 0.92;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  place-items: stretch;
+  padding: 6px;
   overflow: hidden;
+  background: linear-gradient(170deg, rgb(28 49 96 / 0.9), rgb(15 28 59 / 0.95));
 }
-.door-num { line-height: 1; }
-.door .gem { justify-self: end; }
-.door-won { justify-self: end; display: grid; place-items: center; width: 26px; height: 26px; }
+.door-num { display: flex; align-items: baseline; gap: 4px; line-height: 1; }
+.door-month { font-family: var(--font-body); font-size: 10px; font-weight: 800; color: var(--text-3); text-transform: capitalize; }
+.door-gift, .door-won { display: grid; place-items: center; min-height: 0; }
+.door-gift .present { width: 78%; height: auto; max-height: 100%; transition: transform var(--t-med) var(--ease-out); }
+.door:hover .door-gift .present { transform: translateY(-2px) rotate(-3deg); }
 .door-won .ico-cape { box-shadow: 0 0 0 1px rgb(0 0 0 / 0.3); border-radius: 2px; }
-.door.opened { background: rgb(19 35 74 / 0.55); color: var(--text-3); }
+.door.opened { background: rgb(15 28 59 / 0.6); color: var(--text-3); }
 .door.opened::after { content: ''; position: absolute; top: 7px; right: 9px; width: 5px; height: 9px; border: solid var(--creeper-300); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .door.missed { border-style: dashed; border-color: var(--border-strong); }
-.door.locked { opacity: 0.62; }
-.door.locked .gem { filter: grayscale(0.7); opacity: 0.6; }
-.door.special { background: linear-gradient(160deg, color-mix(in srgb, var(--a) 26%, var(--midnight-700)), var(--midnight-800)); border-color: color-mix(in srgb, var(--a) 70%, transparent); box-shadow: 0 0 18px -6px var(--a); color: #fff3c4; }
-.door.special.locked { opacity: 0.85; }
-.door.is-today { align-content: space-between; }
-
-.gem {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  flex: none;
-  transform: rotate(45deg);
-  border-radius: 2px;
-  background: linear-gradient(135deg, var(--a), var(--b));
-  box-shadow: 0 0 10px color-mix(in srgb, var(--a) 50%, transparent), inset 1px 1px 0 rgb(255 255 255 / 0.5);
+.door.locked { color: var(--text-3); }
+.door.locked .present { opacity: 0.55; filter: saturate(0.55); }
+.door.is-today {
+  color: var(--lantern-300);
+  background: radial-gradient(ellipse 80% 70% at 50% 65%, rgb(255 196 92 / 0.22), transparent 70%), linear-gradient(170deg, rgb(28 49 96 / 0.95), rgb(15 28 59 / 0.95));
+  border-color: var(--lantern-400);
+  animation: glowdoor 2.4s ease-in-out infinite alternate;
 }
 
 .advent-side { display: grid; gap: var(--s-3); align-content: start; }
@@ -47,50 +44,16 @@
     rgb(6 13 31 / 0.55);
 }
 .advent-detail .case-name { display: flex; align-items: center; gap: var(--s-2); font-family: var(--font-display); font-size: var(--fs-21); line-height: 1.14; font-weight: 600; margin: 0; }
-.advent-detail .best { color: var(--lantern-300); margin-top: calc(var(--s-2) * -1); }
 .detail-main { display: grid; justify-items: center; gap: var(--s-3); padding: var(--s-2) 0; text-align: center; }
 .detail-main .btn-primary { width: 100%; }
 .event { padding-top: var(--s-3); border-top: 1px solid var(--border); display: grid; gap: 2px; }
 
-/* A wrapped present in the case's colors. Not pixel art: it's decoration, not a Minecraft block. */
-.case-box {
-  position: relative;
-  width: 96px;
-  height: 80px;
-  margin-top: 16px;
-  border-radius: 8px;
-  background: linear-gradient(160deg, var(--a), var(--b));
-  box-shadow: 0 14px 30px -10px color-mix(in srgb, var(--b) 80%, black), inset 0 -10px 18px rgb(0 0 0 / 0.18);
-  animation: wobble 3.2s ease-in-out infinite;
-}
-.case-box::before { /* lid + ribbon */
-  content: '';
-  position: absolute;
-  left: -6px;
-  right: -6px;
-  top: -14px;
-  height: 22px;
-  border-radius: 6px;
-  background: linear-gradient(90deg, transparent 43%, #fff3c4 43% 57%, transparent 57%), linear-gradient(160deg, color-mix(in srgb, var(--a) 85%, white), var(--a));
-  box-shadow: 0 4px 0 rgb(0 0 0 / 0.12);
-}
-.case-box::after { /* vertical ribbon + bow */
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: -30px;
-  width: 30px;
-  height: 110px;
-  transform: translateX(-50%);
-  background:
-    radial-gradient(ellipse 9px 7px at 8px 8px, #fff3c4 90%, transparent 100%),
-    radial-gradient(ellipse 9px 7px at 22px 8px, #fff3c4 90%, transparent 100%),
-    linear-gradient(90deg, transparent 10px, #ffe7a0 10px 20px, transparent 20px);
-  background-repeat: no-repeat;
-  background-size: 30px 16px, 30px 16px, 30px 110px;
-  background-position: 0 0, 0 0, 0 16px;
-}
+.case-box { width: 132px; height: auto; overflow: visible; filter: drop-shadow(0 12px 18px rgb(0 0 0 / 0.35)); transform-origin: 50% 90%; animation: wobble 3.2s ease-in-out infinite; }
 .case-box.locked { filter: grayscale(0.6) brightness(0.7); animation: none; }
+.bonus-list .present { width: 28px; height: auto; }
+.case-stage-gift { display: block; margin: 0 auto calc(var(--s-2) * -1); filter: drop-shadow(0 10px 16px rgb(0 0 0 / 0.4)); animation: shake 0.5s ease-in-out 3; transform-origin: 50% 90%; }
+.case-overlay.revealed .case-stage-gift { animation: none; opacity: 0.5; }
+@keyframes shake { 0%, 100% { transform: rotate(0) } 25% { transform: rotate(-6deg) } 75% { transform: rotate(6deg) } }
 @keyframes wobble { 0%, 86%, 100% { transform: rotate(0) } 90% { transform: rotate(-4deg) } 94% { transform: rotate(4deg) } 97% { transform: rotate(-2deg) } }
 
 .odds { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: grid; gap: 6px; }
@@ -178,7 +141,8 @@
 .tile-btn { display: block; text-align: inherit; border-radius: var(--r-md); transition: transform var(--t-fast) var(--ease-out); }
 .tile-btn:not(:disabled):hover { transform: translateY(-2px); }
 .tile-btn .tile { height: 100%; }
-.tile.is-locked { filter: saturate(0.25) brightness(0.65); }
+.tile.is-locked .tile-art, .tile.is-locked .tile-name { filter: saturate(0.25) brightness(0.6); }
+.tile-lock { position: absolute; top: 6px; right: 6px; width: 14px; height: 14px; fill: none; stroke: var(--text-3); stroke-width: 2; stroke-linecap: round; }
 .tile.is-soon { opacity: 0.45; }
 .tile.is-on { outline: 2px solid var(--creeper-300); outline-offset: 2px; }
 .wardrobe-side { display: grid; gap: var(--s-4); align-content: start; }
@@ -244,6 +208,13 @@
 .dev-tabs li { display: flex; align-items: center; justify-content: space-between; }
 .icon-btn.sm { width: 28px; height: 28px; font-size: 10px; border-radius: 6px; }
 .dev-row { display: grid; grid-template-columns: 1fr 96px; gap: var(--s-2); }
+.dev-online { align-self: end; min-height: 38px; }
+.dev-friends { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.dev-friends li { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: var(--s-2); padding: 4px 0; border-bottom: 1px solid var(--border); }
+.dev-friend-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.dev-reason { grid-column: 2 / 4; }
+.btn-ghost.sm, .btn-primary.sm { min-height: 28px; padding: 0 var(--s-3); font-size: var(--fs-13); }
+.icon-btn.sm svg { width: 14px; height: 14px; }
 .input { width: 100%; min-height: 36px; padding: 0 var(--s-3); border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: rgb(6 13 31 / 0.7); color: var(--text); font-size: var(--fs-13); }
 .input:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
 select.input option, select.input optgroup { background: var(--midnight-850); }
@@ -303,5 +274,7 @@ select.input option, select.input optgroup { background: var(--midnight-850); }
   .verify { justify-items: start; text-align: left; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .case-box, .logo-shoe, .polaroid, .moon.arech { animation: none; }
+  .case-box, .case-stage-gift, .logo-shoe, .polaroid, .moon.arech { animation: none; }
 }
+
+.play.blocked { filter: saturate(0.3); cursor: not-allowed; }

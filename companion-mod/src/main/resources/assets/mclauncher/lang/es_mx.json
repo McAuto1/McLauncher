@@ -1,0 +1,19 @@
+{
+  "mclauncher.advent.ready": "La puerta %s está lista",
+  "mclauncher.advent.waiting_one": "Una puerta te espera",
+  "mclauncher.advent.waiting": "%s puertas te esperan",
+  "mclauncher.advent.open_one": "Ábrela en McLauncher",
+  "mclauncher.advent.open_many": "Ábrelas en McLauncher",
+  "mclauncher.advent.more_one": "Y 1 más de antes",
+  "mclauncher.advent.more": "Y %s más de antes",
+  "mclauncher.countdown.christmas_one": "Falta 1 día para Navidad",
+  "mclauncher.countdown.christmas": "Faltan %s días para Navidad",
+  "mclauncher.countdown.christmas_eve": "¡Nochebuena! Navidad en %s",
+  "mclauncher.countdown.christmas_day": "¡Feliz Navidad!",
+  "mclauncher.countdown.new_year_one": "Falta 1 día para Año Nuevo",
+  "mclauncher.countdown.new_year": "Faltan %s días para Año Nuevo",
+  "mclauncher.countdown.new_year_eve": "¡Nochevieja! Año Nuevo en %s",
+  "mclauncher.countdown.new_year_day": "¡Feliz Año Nuevo!",
+  "mclauncher.countdown.hm": "%s h %s min",
+  "mclauncher.countdown.m": "%s min"
+}

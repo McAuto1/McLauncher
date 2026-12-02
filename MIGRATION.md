@@ -18,14 +18,15 @@ Stop the local server first: type `stop` in its window.
 |---|---|---|
 | `plugins\mclauncher-guard-*.jar` (or the newest `server-plugin\build\libs` jar) | `plugins/` | the plugin |
 | `plugins\McLauncherGuard\config.yml` | `plugins/McLauncherGuard/` | keeps the same `ticket-secret` and admins |
-| `plugins\McLauncherGuard\players\` | `plugins/McLauncherGuard/players/` | everyone's advent doors, items and equipped looks |
+| `plugins\McLauncherGuard\players\` | `plugins/McLauncherGuard/players/` | everyone's advent doors, items, equipped looks and paused accounts |
+| `whitelist.json`, `ops.json` | server root | who may join, who is admin |
 | `world*` folders | same names | only to keep the test world. For a fresh world, skip them |
 
 Use the host's file manager or FTP. Never put `config.yml` with the real secret in git.
 
 On the host, also set:
 
-- `server.properties`: `online-mode=true` and `enforce-secure-profile=true`
+- `server.properties`: `online-mode=true`, `enforce-secure-profile=true` and `white-list=true` (Minecraft 26.3 has it on by default)
 - `config/paper-world-defaults.yml`: `anticheat.anti-xray.enabled: true` and `engine-mode: 2`
 
 ## 3. Point McLauncher at the host

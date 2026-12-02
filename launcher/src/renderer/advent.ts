@@ -1,6 +1,7 @@
 import type { CaseType } from '../shared/config'
 import { caseById, caseForDoor, cos, doorLabel, doors, iconHtml, itemById, L, rarityOf, tileHtml, today } from './cosmetics'
-import { t } from './i18n'
+import { lang, t } from './i18n'
+import { caseLook, presentSvg } from './present'
 import { sfx } from './sfx'
 import { $, esc } from './util'
 
@@ -14,7 +15,7 @@ export interface AdventCtx {
 let selected = ''
 let busy = false
 
-const gem = (c: CaseType | undefined) => (c ? `<i class="gem" style="--a:${c.colors[0]};--b:${c.colors[1]}" aria-hidden="true"></i>` : '')
+const gift = (c: CaseType | undefined, size: number, cls = '') => (c ? presentSvg(caseLook(c), { size, cls }) : '')
 
 function doorState(date: string): 'opened' | 'today' | 'missed' | 'locked' {
   if (cos.me?.doors[date]) return 'opened'
@@ -22,22 +23,31 @@ function doorState(date: string): 'opened' | 'today' | 'missed' | 'locked' {
   return date === now ? 'today' : date < now ? 'missed' : 'locked'
 }
 
+/** Short weekday names, starting at the first door's weekday. */
+function weekdays(first: string): string[] {
+  const fmt = new Intl.DateTimeFormat(lang(), { weekday: 'short' })
+  const d = new Date(`${first}T12:00:00`)
+  return Array.from({ length: 7 }, (_, i) => fmt.format(new Date(d.getTime() + i * 86_400_000)).replace('.', ''))
+}
+
 export function renderAdvent(ctx: AdventCtx): void {
   const list = doors()
   const now = today()
   if (!selected || !list.includes(selected)) selected = list.includes(now) ? now : list[0]
-  $('advent-sub').textContent = t('advent.sub')
+  $('advent-sub').textContent = t('advent.sub', { from: doorLabel(list[0]), to: doorLabel(list[list.length - 1]) })
 
   const grid = $('advent')
-  grid.innerHTML = list
-    .map((date) => {
+  const head = weekdays(list[0]).map((d) => `<span class="advent-wd" aria-hidden="true">${esc(d)}</span>`).join('')
+  grid.innerHTML = head + list
+    .map((date, i) => {
       const c = caseForDoor(date)
       const st = doorState(date)
       const won = itemById(cos.me?.doors[date])
-      return `<button class="door ${st === 'today' ? 'is-today' : st}${c?.when === 'special' ? ' special' : ''}${date === selected ? ' selected' : ''}"
+      const month = i === 0 || date.slice(8) === '01' ? `<span class="door-month">${esc(new Intl.DateTimeFormat(lang(), { month: 'short' }).format(new Date(`${date}T12:00:00`)).replace('.', ''))}</span>` : ''
+      return `<button class="door ${st === 'today' ? 'is-today' : st}${date === selected ? ' selected' : ''}"
         data-date="${date}" style="--a:${c?.colors[0]};--b:${c?.colors[1]}" aria-label="${esc(`${doorLabel(date)}, ${L(c?.name)}`)}">
-        <span class="door-num">${Number(date.slice(8))}</span>
-        ${won ? `<span class="door-won">${iconHtml(won, 22)}</span>` : gem(c)}
+        <span class="door-num">${Number(date.slice(8))}${month}</span>
+        ${won ? `<span class="door-won">${iconHtml(won, 34)}</span>` : `<span class="door-gift">${gift(c, 46)}</span>`}
       </button>`
     })
     .join('')
@@ -86,9 +96,9 @@ function renderDetail(ctx: AdventCtx): void {
   if (st === 'opened' && won) {
     body = `<p class="eyebrow-title">${esc(t('advent.opened'))}</p>${tileHtml(won, { size: 72, cls: 'tile-lg' })}`
   } else if (st === 'locked') {
-    body = `<div class="case-box locked" aria-hidden="true"></div><p class="muted">${esc(t('advent.lockedOn', { date: doorLabel(selected) }))}</p>`
+    body = `${gift(c, 132, 'case-box locked')}<p class="muted">${esc(t('advent.lockedOn', { date: doorLabel(selected) }))}</p>`
   } else {
-    body = `<div class="case-box" aria-hidden="true"></div>
+    body = `${gift(c, 132, 'case-box')}
       ${st === 'missed' ? `<p class="muted small">${esc(t('advent.missed'))}</p>` : ''}
       <button class="btn-primary" id="btn-open-door" ${why || busy ? 'disabled' : ''}>${esc(t('advent.open'))}</button>
       ${why ? `<p class="muted small">${esc(why)}</p>` : ''}`
@@ -98,8 +108,7 @@ function renderDetail(ctx: AdventCtx): void {
   box.style.setProperty('--b', c.colors[1])
   box.innerHTML = `
     <p class="when">${esc(doorLabel(selected))}</p>
-    <h3 class="case-name">${gem(c)}${esc(L(c.name))}</h3>
-    ${c.when === 'special' ? `<p class="small best">${esc(t('advent.best'))}</p>` : ''}
+    <h3 class="case-name">${esc(L(c.name))}</h3>
     <div class="detail-main">${body}</div>
     ${ev ? `<div class="event"><h4 class="eyebrow-title">${esc(t('advent.event'))}</h4><p><b>${esc(ev.title)}</b></p>${ev.detail ? `<p class="muted small">${esc(ev.detail)}</p>` : ''}</div>` : ''}
     ${oddsHtml(c)}`
@@ -115,7 +124,7 @@ function renderBonus(ctx: AdventCtx): void {
       ? `<ul class="bonus-list">${entries
           .map(([id, n]) => {
             const c = caseById(id)
-            return `<li>${gem(c)}<span>${esc(L(c?.name) || id)}</span><b>×${n}</b><button class="btn-ghost" data-bonus="${esc(id)}" ${busy ? 'disabled' : ''}>${esc(t('advent.open'))}</button></li>`
+            return `<li>${gift(c, 28)}<span>${esc(L(c?.name) || id)}</span><b>×${n}</b><button class="btn-ghost" data-bonus="${esc(id)}" ${busy ? 'disabled' : ''}>${esc(t('advent.open'))}</button></li>`
           })
           .join('')}</ul>`
       : `<p class="muted small">${esc(t('advent.bonusNone'))}</p>`

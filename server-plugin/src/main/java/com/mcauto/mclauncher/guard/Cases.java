@@ -2,6 +2,7 @@ package com.mcauto.mclauncher.guard;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.MonthDay;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -9,22 +10,28 @@ import java.util.Random;
 import java.util.Set;
 
 /**
- * The advent calendar: one door per day from December 1 to January 1, each holding one case.
+ * The advent calendar: one door per day for four weeks from December 14 (config: advent-start, advent-days), each holding one case.
  * Best case on the special days, next best on Sundays, then Saturdays, the rest are weekday cases.
  */
 public final class Cases {
 	public record Roll(Catalog.Item item, boolean duplicate) {}
 
 	private final Catalog catalog;
-	private final int seasonYear;
+	private final LocalDate first;
+	private final int days;
 
 	public Cases(Catalog catalog, int seasonYear) {
-		this.catalog = catalog;
-		this.seasonYear = seasonYear;
+		this(catalog, seasonYear, MonthDay.of(12, 14), 28);
 	}
 
-	public LocalDate firstDoor() { return LocalDate.of(seasonYear, 12, 1); }
-	public LocalDate lastDoor() { return LocalDate.of(seasonYear + 1, 1, 1); }
+	public Cases(Catalog catalog, int seasonYear, MonthDay start, int days) {
+		this.catalog = catalog;
+		this.first = start.atYear(seasonYear);
+		this.days = Math.max(1, days);
+	}
+
+	public LocalDate firstDoor() { return first; }
+	public LocalDate lastDoor() { return first.plusDays(days - 1); }
 
 	public boolean isDoor(LocalDate d) { return !d.isBefore(firstDoor()) && !d.isAfter(lastDoor()); }
 
