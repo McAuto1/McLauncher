@@ -89,6 +89,9 @@ export async function launch(settings: Settings, report: Report, progress: Progr
     authorization: mc.mclc() as never,
     version: { number: sync.manifest.minecraft, type: 'release', custom: fabricId },
     memory: { max: `${settings.ramMb}M`, min: '1024M' },
+    // Trust the same certificates as Windows. Antivirus HTTPS scanning (Avast, AVG, Kaspersky...) adds its own
+    // root there, and without this Minecraft can't reach Mojang's login servers on those PCs.
+    customArgs: ['-Djavax.net.ssl.trustStoreType=Windows-ROOT'],
     javaPath,
     overrides: { gameDirectory: gameDir, detached: false },
     quickPlay: { type: 'multiplayer', identifier: `${CONFIG.serverAddress}:${CONFIG.serverPort}` }

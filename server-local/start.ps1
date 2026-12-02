@@ -80,5 +80,6 @@ Write-Host ''
 Write-Host "Starting La Gran Serie on localhost:25565 with $Ram RAM. Type 'stop' to stop it."
 Push-Location $Data
 try {
-  & $Java "-Xms2G" "-Xmx$Ram" -XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -jar paper.jar --nogui
+  # Windows-ROOT: trust the same certificates as Windows (antivirus HTTPS scanning, like Avast, breaks Java's own list).
+  & $Java "-Djavax.net.ssl.trustStoreType=Windows-ROOT" "-Xms2G" "-Xmx$Ram" -XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -jar paper.jar --nogui
 } finally { Pop-Location }
