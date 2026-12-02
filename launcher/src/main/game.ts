@@ -15,11 +15,24 @@ export const rootDir = () => join(app.getPath('appData'), '.mclauncher')
 type Report = (step: LaunchStep) => void
 type Progress = (pct: number) => void
 
-/** Fabric publishes a version json that "inherits" vanilla; MCLC merges them. */
-async function ensureFabric(root: string, mc: string, loader: string): Promise<string> {
-  const profile = await getJson<{ id: string }>(
-    `https://meta.fabricmc.net/v2/versions/loader/${mc}/${loader}/profile/json`
-  )
+type FabricProfile = { id: string; libraries: { name: string; url?: string }[] }
+
+/**
+ * Fabric publishes a version json that "inherits" vanilla; MCLC merges them.
+ * If Fabric's servers can't be reached (Spain blocks some Cloudflare IPs during football matches),
+ * use the copy of the loader and its libraries that lives next to the modpack on GitHub.
+ */
+async function ensureFabric(root: string, mc: string, loader: string, log: (line: string) => void): Promise<string> {
+  let profile: FabricProfile
+  try {
+    profile = await getJson<FabricProfile>(`https://meta.fabricmc.net/v2/versions/loader/${mc}/${loader}/profile/json`, 15000)
+  } catch (e) {
+    log(`[launcher] Fabric's servers didn't answer (${e instanceof Error ? e.message : e}). Using McLauncher's copy.`)
+    const mirror = new URL('fabric/', CONFIG.manifestUrl)
+    profile = await getJson<FabricProfile>(new URL('profile.json', mirror).toString())
+    const libraries = new URL('libraries/', mirror).toString()
+    for (const lib of profile.libraries) lib.url = libraries
+  }
   const dir = join(root, 'versions', profile.id)
   // Always rewrite it, so nobody can sneak extra JVM arguments (like a Java agent) into it.
   await mkdir(dir, { recursive: true })
@@ -48,7 +61,7 @@ export async function launch(settings: Settings, report: Report, progress: Progr
   report({ id: 'java', label: 'Java ready', state: 'ok' })
 
   report({ id: 'fabric', label: 'Preparing Fabric', state: 'run' })
-  const fabricId = await ensureFabric(root, sync.manifest.minecraft, sync.manifest.fabricLoader)
+  const fabricId = await ensureFabric(root, sync.manifest.minecraft, sync.manifest.fabricLoader, log)
   report({ id: 'fabric', label: `Fabric ${sync.manifest.fabricLoader}`, state: 'ok' })
 
   const dropped = await sanitizeOptions(gameDir)

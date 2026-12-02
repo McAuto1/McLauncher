@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile, stat } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
-export async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url, { headers: { 'User-Agent': 'McLauncher' } })
+export async function getJson<T>(url: string, timeoutMs = 30000): Promise<T> {
+  const res = await fetch(url, { headers: { 'User-Agent': 'McLauncher' }, signal: AbortSignal.timeout(timeoutMs) })
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`)
   return (await res.json()) as T
 }

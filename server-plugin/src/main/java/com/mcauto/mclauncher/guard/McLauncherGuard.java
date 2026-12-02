@@ -70,6 +70,9 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 		getServer().getMessenger().registerOutgoingPluginChannel(this, COSMETICS);
 		getServer().getPluginManager().registerEvents(this, this);
 		getServer().getScheduler().runTaskTimer(this, this::trails, 20L, 2L);
+		// Pick up a new modpack manifest or item catalog from GitHub without a restart (same pace as McLauncher).
+		long tenMinutes = 20L * 60 * 10;
+		getServer().getScheduler().runTaskTimerAsynchronously(this, this::fetchRemote, tenMinutes, tenMinutes);
 		if ("change-me-to-a-long-random-string".equals(getConfig().getString("ticket-secret"))) {
 			getLogger().warning("ticket-secret is still the default. Set your own long random secret in config.yml.");
 		}

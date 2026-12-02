@@ -9,7 +9,7 @@ The launcher for **La Gran Serie**, a Christmas SMP between friends (Minecraft 2
 | `server-plugin/` | Paper plugin "McLauncherGuard". Checks the join report and kicks bad clients. Runs McLauncher's web API on the Minecraft port (web requests are told apart from players by their first bytes): sign-in, tickets, advent cases, items, cards. Sends cosmetics to players and draws trails. |
 | `server-local/` | Run the server on this PC for testing: `start.bat` gets Paper 26.3, copies the plugin, makes a secret. Data stays in `server-local/data` (not committed). Moving to a real host: `MIGRATION.md`. |
 | `server-setup/` | Free Oracle Cloud server: step-by-step guide (`ORACLE.md`) and `oracle-setup.sh` (Java, Paper, plugin, secret, firewall, service, backups). |
-| `modpack/` | `manifest.json` (the allowed files), `content.json` (advent events, news, friends, launcher layout), `files/`, and `cosmetics/` (item catalog, cape and hat art). |
+| `modpack/` | `manifest.json` (the allowed files), `content.json` (advent events, news, friends, launcher layout), `files/`, `cosmetics/` (item catalog, cape and hat art), and `fabric/`: a copy of Fabric Loader 0.20.1 and its libraries (`make-fabric-mirror.mjs`), used when Fabric's servers can't be reached (Spain blocks some Cloudflare IPs during football matches). |
 
 ## How the check works
 

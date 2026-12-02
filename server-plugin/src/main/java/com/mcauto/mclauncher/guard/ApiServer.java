@@ -83,7 +83,7 @@ public final class ApiServer {
 		server.setExecutor(Executors.newFixedThreadPool(4));
 		server.createContext("/api/", this::handle);
 		server.start();
-		log.info("McLauncher API listening on port " + port);
+		if (port != 0) log.info("McLauncher API listening on port " + port);
 	}
 
 	/** The port the API really listens on (useful when started on port 0). */
