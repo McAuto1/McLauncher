@@ -39,6 +39,11 @@ let status: ServerStatus | null = null
 let christmas = ''
 let mcVersion = ''
 let gameState: 'idle' | 'busy' | 'running' = 'idle'
+type UpdateState =
+  | { state: 'checking' | 'none' }
+  | { state: 'downloading'; version: string; percent: number }
+  | { state: 'ready' | 'failed'; version: string }
+let update: UpdateState = { state: 'none' }
 let lastStep = ''
 let uiDefaults: UiConfig = DEFAULT_UI
 let uiCfg: UiConfig = DEFAULT_UI
@@ -513,6 +518,27 @@ $('btn-logs-folder').onclick = () => ml.openLogs()
 // ---------- play ----------
 function renderPlay(): void {
   const btn = $<HTMLButtonElement>('btn-play')
+  const needUpdate = gameState === 'idle' && (update.state === 'downloading' || update.state === 'ready' || update.state === 'failed')
+  btn.classList.toggle('update', needUpdate)
+  const u = update
+  if (needUpdate && 'version' in u) {
+    btn.classList.remove('busy', 'running', 'signin', 'blocked')
+    const v = u.version
+    btn.disabled = u.state === 'downloading'
+    const note = $('play-note')
+    note.classList.toggle('err', u.state === 'failed')
+    if (u.state === 'downloading') {
+      $('play-label').textContent = t('update.btnDownloading', { p: u.percent })
+      $('play-fill').style.width = `${u.percent}%`
+      note.textContent = t('update.noteDownloading', { v })
+    } else {
+      const ready = u.state === 'ready'
+      $('play-label').textContent = t(ready ? 'update.btn' : 'update.btnFailed')
+      $('play-fill').style.width = '0'
+      note.textContent = t(ready ? 'update.noteReady' : 'update.noteFailed', { v })
+    }
+    return
+  }
   btn.classList.toggle('busy', gameState === 'busy')
   btn.classList.toggle('running', gameState === 'running')
   btn.classList.toggle('signin', !account && gameState === 'idle')
@@ -565,6 +591,12 @@ ml.onClosed((code: number | null) => {
 
 $('btn-play').onclick = async () => {
   if (gameState !== 'idle') return
+  if (update.state === 'ready' || update.state === 'failed') {
+    sfx.click()
+    await installUpdate()
+    return
+  }
+  if (update.state === 'downloading') return
   if (!account) {
     sfx.click()
     show('login', true)
@@ -576,8 +608,13 @@ $('btn-play').onclick = async () => {
   $('play-note').classList.remove('err')
   $('play-note').textContent = t('play.version', { mc: mcVersion })
   renderPlay()
-  const res: { ok: boolean; error?: string; paused?: boolean } = await ml.launch()
+  const res: { ok: boolean; error?: string; paused?: boolean; update?: boolean } = await ml.launch()
   if (!res.ok && res.paused) refreshMe()
+  if (!res.ok && res.update) {
+    gameState = 'idle'
+    renderPlay()
+    return
+  }
   if (!res.ok) {
     gameState = 'idle'
     sfx.error()
@@ -816,16 +853,23 @@ addEventListener('keydown', (e) => {
 })
 
 // ---------- updates ----------
-ml.onUpdateDownloading((v: string) => toast(t('update.downloading', { v })))
-ml.onUpdate((v: string) =>
-  toast(t('update.ready', { v }), {
-    label: t('update.restart'),
-    run: async () => {
-      const r: { ok: boolean } = await ml.installUpdate()
-      if (!r?.ok) toast(t('update.busy'))
-    }
-  })
-)
+// A newer McLauncher is required: Play turns into the update button until it's installed.
+ml.onUpdateState((u: UpdateState) => {
+  const was = update.state
+  update = u
+  if (u.state === 'downloading' && was !== 'downloading') toast(t('update.downloading', { v: u.version }))
+  if (u.state === 'ready' && was !== 'ready') {
+    sfx.success()
+    toast(t('update.ready', { v: u.version }), { label: t('update.restart'), run: installUpdate })
+  }
+  renderPlay()
+})
+ml.updateState().then((u: UpdateState) => { update = u; renderPlay() })
+
+async function installUpdate(): Promise<void> {
+  const r: { ok: boolean; error?: string } = await ml.installUpdate()
+  if (!r?.ok) toast(r?.error === 'The update is still downloading.' ? t('update.wait') : t('update.busy'))
+}
 
 /** While McLauncher stays open, pick up new news, advent events, modpack and items without a restart. */
 async function refreshContent(): Promise<void> {

@@ -210,6 +210,7 @@ ipcMain.handle('log:get', () => gameLog)
 
 ipcMain.handle('game:launch', async () => {
   if (running) return { ok: false, error: 'Minecraft is already running.' }
+  if (updateBlocks()) return { ok: false, error: 'Update McLauncher first.', update: true }
   running = true
   gameLog.length = 0
   try {
@@ -264,22 +265,51 @@ app.whenReady().then(() => {
 
 /**
  * Checks GitHub Releases every few minutes while McLauncher is open and downloads new versions right away.
- * Installing waits for the player to press "Restart", and never happens while Minecraft is running.
+ * A newer version is required: Play stays locked until the player installs it (it never closes a running game).
+ * If GitHub can't be reached, Play stays open; the API still refuses join tickets to old versions.
  */
+export type UpdateState =
+  | { state: 'checking' | 'none' }
+  | { state: 'downloading'; version: string; percent: number }
+  | { state: 'ready'; version: string }
+  | { state: 'failed'; version: string }
+let update: UpdateState = { state: app.isPackaged ? 'checking' : 'none' }
+const setUpdate = (u: UpdateState) => { update = u; send('update:state', u) }
+const updateBlocks = () => update.state === 'downloading' || update.state === 'ready' || update.state === 'failed'
+
 function startUpdater(): void {
   if (!app.isPackaged) return
   autoUpdater.autoDownload = true
   autoUpdater.autoInstallOnAppQuit = true
-  autoUpdater.on('update-available', (info) => send('update:downloading', info.version))
-  autoUpdater.on('update-downloaded', (info) => send('update:ready', info.version))
-  autoUpdater.on('error', () => {})
-  const check = () => { autoUpdater.checkForUpdates().catch(() => {}) }
+  autoUpdater.on('update-available', (info) => setUpdate({ state: 'downloading', version: info.version, percent: 0 }))
+  autoUpdater.on('download-progress', (p) => {
+    if (update.state === 'downloading') setUpdate({ ...update, percent: Math.round(p.percent) })
+  })
+  autoUpdater.on('update-downloaded', (info) => setUpdate({ state: 'ready', version: info.version }))
+  autoUpdater.on('update-not-available', () => { if (update.state === 'checking') setUpdate({ state: 'none' }) })
+  autoUpdater.on('error', (e) => {
+    pushLog(`[updater] ${errMsg(e)}`)
+    // Knew about a new version but couldn't download it: keep Play locked and offer the download page.
+    if (update.state === 'downloading') setUpdate({ state: 'failed', version: update.version })
+    else if (update.state === 'checking') setUpdate({ state: 'none' })
+  })
+  const check = () => {
+    if (update.state === 'ready' || update.state === 'downloading') return
+    autoUpdater.checkForUpdates().catch(() => {})
+  }
   check()
   setInterval(check, CONFIG.updateCheckMinutes * 60_000)
 }
+ipcMain.handle('update:state', () => update)
 ipcMain.handle('update:install', () => {
   if (running) return { ok: false, error: 'Close Minecraft first, then restart McLauncher to update.' }
-  autoUpdater.quitAndInstall()
+  if (update.state === 'failed') {
+    shell.openExternal(`https://github.com/${CONFIG.updateRepo}/releases/latest`)
+    return { ok: true }
+  }
+  if (update.state !== 'ready') return { ok: false, error: 'The update is still downloading.' }
+  // Silent install, then McLauncher opens again by itself.
+  setImmediate(() => autoUpdater.quitAndInstall(true, true))
   return { ok: true }
 })
 

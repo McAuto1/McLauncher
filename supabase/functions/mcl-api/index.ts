@@ -181,8 +181,31 @@ async function hmacHex(secret: string, msg: string): Promise<string> {
   return hex(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(msg))));
 }
 
+/** The newest McLauncher on GitHub Releases (from the updater's latest.yml), cached for 5 minutes. Null if unknown. */
+let latestCache: { at: number; version: string | null } | null = null;
+async function latestLauncher(): Promise<string | null> {
+  if (latestCache && Date.now() - latestCache.at < 5 * 60_000) return latestCache.version;
+  let version: string | null = null;
+  try {
+    const res = await fetch("https://github.com/McAuto1/McLauncher/releases/latest/download/latest.yml", { signal: AbortSignal.timeout(5000) });
+    if (res.ok) version = (await res.text()).match(/^version:\s*['"]?([\d.]+)/m)?.[1] ?? null;
+  } catch { /* GitHub down: don't lock anyone out */ }
+  latestCache = { at: Date.now(), version };
+  return version;
+}
+const older = (a: string, b: string) => {
+  const x = a.split(".").map(Number), y = b.split(".").map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0);
+  return false;
+};
+
 /** The join ticket. Signed with the secret the Minecraft server also has (settings.ticket_secret). */
-async function ticket(s: Session, body: Record<string, unknown>) {
+async function ticket(s: Session, body: Record<string, unknown>, version: string) {
+  // Only the latest McLauncher can join (it reads its version from the x-mcl-version header).
+  const latest = await latestLauncher();
+  if (latest && older(/^\d+(\.\d+)*$/.test(version) ? version : "0", latest)) {
+    throw new ApiError(426, `Update McLauncher to ${latest} to play.`);
+  }
   const modpack = String(body.modpack ?? "");
   if (!modpack || modpack.length > 40) throw new ApiError(400, "Missing modpack version");
   const p = await player(s.uuid, s.name);
@@ -333,7 +356,7 @@ Deno.serve(async (req) => {
       case "POST /api/auth/start": return json(await authStart());
       case "POST /api/auth/finish": return json(await authFinish(await readBody(req)));
       case "GET /api/me": return json(await me(await session(req)));
-      case "POST /api/ticket": return json(await ticket(await session(req), await readBody(req)));
+      case "POST /api/ticket": return json(await ticket(await session(req), await readBody(req), req.headers.get("x-mcl-version") ?? ""));
       case "POST /api/open": return json(await open(await session(req), await readBody(req)));
       case "POST /api/equip": return json(await equip(await session(req), await readBody(req)));
       case "POST /api/report": return json(await report(await session(req), await readBody(req)));

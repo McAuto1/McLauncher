@@ -36,13 +36,13 @@ const api = {
   getLog: () => ipcRenderer.invoke('log:get'),
   launch: () => ipcRenderer.invoke('game:launch'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
+  updateState: () => ipcRenderer.invoke('update:state'),
   onStep: on('launch:step'),
   onProgress: on('launch:progress'),
   onStarted: on('launch:started'),
   onClosed: on('launch:closed'),
   onLog: on('game:log'),
-  onUpdate: on('update:ready'),
-  onUpdateDownloading: on('update:downloading'),
+  onUpdateState: on('update:state'),
   onMaximized: on('win:maximized'),
   onTampered: on('guard:tampered')
 }

@@ -1,3 +1,4 @@
+import { app } from 'electron'
 import { CONFIG } from '../shared/config'
 import type { Me, OpenResult, PublicPlayer } from '../shared/config'
 import { session } from './auth'
@@ -23,6 +24,8 @@ async function raw<T>(method: 'GET' | 'POST', path: string, body?: unknown, auth
       method,
       headers: {
         'User-Agent': 'McLauncher',
+        // The API refuses join tickets to versions older than the latest release.
+        'x-mcl-version': app.getVersion(),
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(auth ? { 'x-mcl-session': auth } : {})
       },

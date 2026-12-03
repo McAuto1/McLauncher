@@ -30,6 +30,8 @@ export const CONFIG = {
 
   // How often McLauncher looks for a new version of itself and of the modpack/news.
   updateCheckMinutes: 10,
+  // GitHub repo whose Releases hold new McLauncher versions (same as "publish" in package.json).
+  updateRepo: 'McAuto1/McLauncher',
 
   christmas: '2026-12-25T00:00:00'
 } as const
