@@ -14,6 +14,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -37,6 +39,7 @@ final class ChatBridge implements Listener {
 	private final String key;
 	private final String secret;
 	private BukkitTask poll;
+	private BukkitTask online;
 	/** Newest McLauncher message already shown in game. -1 until the first poll (then old messages are skipped). */
 	private volatile long after = -1;
 	private volatile boolean polling;
@@ -53,12 +56,15 @@ final class ChatBridge implements Listener {
 	void start() {
 		Bukkit.getPluginManager().registerEvents(this, plugin);
 		poll = Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, this::poll, 40L, 40L);
+		// Who's on the server, every 30 s: McLauncher shows them as "Playing La Gran Serie" to everyone.
+		online = Bukkit.getScheduler().runTaskTimer(plugin, this::reportOnline, 60L, 600L);
 		plugin.getLogger().info("Game chat is linked with McLauncher's #general.");
 	}
 
 	void stop() {
 		HandlerList.unregisterAll(this);
 		if (poll != null) poll.cancel();
+		if (online != null) online.cancel();
 	}
 
 	private JsonElement rpc(String fn, JsonObject body) throws Exception {
@@ -100,6 +106,30 @@ final class ChatBridge implements Listener {
 		} finally {
 			polling = false;
 		}
+	}
+
+	/** Main thread: reads the player list, then sends it off the main thread. */
+	private void reportOnline() {
+		JsonArray uuids = new JsonArray();
+		for (Player p : Bukkit.getOnlinePlayers()) uuids.add(p.getUniqueId().toString());
+		if (uuids.isEmpty()) return;
+		JsonObject body = new JsonObject();
+		body.addProperty("secret", secret);
+		body.add("uuids", uuids);
+		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+			try {
+				rpc("bridge_online", body);
+			} catch (Exception e) {
+				if (!warned) plugin.getLogger().warning("McLauncher online list: " + e.getMessage());
+				warned = true;
+			}
+		});
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onJoin(PlayerJoinEvent event) {
+		// Show them right away instead of waiting for the next 30 s report.
+		Bukkit.getScheduler().runTaskLater(plugin, this::reportOnline, 20L);
 	}
 
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

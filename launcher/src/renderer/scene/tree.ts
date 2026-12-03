@@ -20,13 +20,34 @@ function tierBounds(i: number) {
   return { top, bot, half }
 }
 
-/** Point inside the tree silhouette, for lights and ornaments. */
+/** Point inside the tree silhouette, for lights. */
 function inside(r: () => number): [number, number] {
   const y = TOP + 40 + r() * (BASE - TOP - 70)
   const k = (y - TOP) / (BASE - TOP)
   const half = 20 + k * 165
   return [CX + (r() * 2 - 1) * half * 0.86, y]
 }
+
+/** Where tier i's right edge is at height y (its outline is a cubic from the top to the right tip). */
+function edgeHalf(i: number, y: number): number {
+  const { top, bot, half } = tierBounds(i)
+  const p = [[CX, top], [CX + half * 0.3, top + (bot - top) * 0.35], [CX + half * 0.75, bot - 22], [CX + half, bot]]
+  let best = 0
+  let bestD = Infinity
+  for (let t = 0; t <= 1; t += 0.01) {
+    const u = 1 - t
+    const w = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]
+    const py = w.reduce((s, k, j) => s + k * p[j][1], 0)
+    if (Math.abs(py - y) < bestD) {
+      bestD = Math.abs(py - y)
+      best = w.reduce((s, k, j) => s + k * p[j][0], 0) - CX
+    }
+  }
+  return best
+}
+
+/** Friend ornament spots (setFriendOrnaments) stay free of other baubles. */
+const FRIEND_SLOTS: [number, number][] = [[150, 300], [292, 268], [196, 392], [262, 430], [120, 450], [330, 400], [230, 210], [176, 238], [310, 470], [100, 380]]
 
 export function buildTree(host: HTMLElement): void {
   const r = rng(2026)
@@ -54,13 +75,15 @@ export function buildTree(host: HTMLElement): void {
   svg('ellipse', { cx: CX, cy: 300, rx: 210, ry: 260, fill: 'url(#glow)', opacity: 0.22, class: 'tree-halo' }, root)
 
   // Trunk and skirt.
-  svg('rect', { x: CX - 18, y: BASE - 20, width: 36, height: 62, rx: 4, fill: 'url(#trunk)' }, root)
-  svg('ellipse', { cx: CX, cy: BASE + 46, rx: 150, ry: 22, fill: '#8f1f2a' }, root)
-  svg('ellipse', { cx: CX, cy: BASE + 42, rx: 150, ry: 18, fill: '#c8323c' }, root)
-  svg('path', { d: `M${CX - 150} ${BASE + 42} a150 18 0 0 0 300 0`, fill: 'none', stroke: '#f3efe6', 'stroke-width': 7, 'stroke-linecap': 'round' }, root)
+  // Trunk, standing in a drift of snow (no skirt: it read as a stray red box behind the presents).
+  svg('rect', { x: CX - 16, y: BASE - 20, width: 32, height: 52, rx: 3, fill: 'url(#trunk)' }, root)
+  lin('drift', [[0, '#f4f8ff'], [1, '#b9cbe4']], 0, 1)
+  svg('path', { d: `M${CX - 175} ${BASE + 60} Q${CX - 120} ${BASE + 22} ${CX - 40} ${BASE + 28} Q${CX} ${BASE + 18} ${CX + 50} ${BASE + 27} Q${CX + 130} ${BASE + 20} ${CX + 180} ${BASE + 60} Z`, fill: 'url(#drift)' }, root)
 
   // Tiers, from bottom to top so upper tiers overlap the lower ones.
   const tiers = svg('g', { class: 'tiers' }, root)
+  /** Branch tips along each tier's hem: baubles hang from these. */
+  const tipsAt: [number, number, number][] = []
   for (let i = TIERS - 1; i >= 0; i--) {
     const { top, bot, half } = tierBounds(i)
     const tips = 7 + i
@@ -71,7 +94,9 @@ export function buildTree(host: HTMLElement): void {
       const x = CX + half - (2 * half * t) / tips
       const dip = bot - 12 - r() * 10
       const midX = x + half / tips
-      d += `Q${midX} ${dip} ${x} ${bot + 4 + r() * 8} `
+      const ty = bot + 4 + r() * 8
+      d += `Q${midX} ${dip} ${x} ${ty} `
+      if (t < tips) tipsAt.push([x, ty, i])
     }
     d += `C${CX - half * 0.75} ${bot - 22}, ${CX - half * 0.3} ${top + (bot - top) * 0.35}, ${CX} ${top} Z`
     svg('path', { d, fill: 'url(#needles)' }, tiers)
@@ -108,33 +133,51 @@ export function buildTree(host: HTMLElement): void {
     svg('path', { d: `M${outer.slice(0, 6).join(' L')}`, stroke: '#ffffff', 'stroke-width': 1.4, fill: 'none', opacity: 0.9 }, tiers)
   }
 
-  // Gold bead garlands sagging across the tree.
+  // Gold bead garlands: each one starts and ends at the tree's edge (where it wraps round the back),
+  // sagging between, going down the tree like a loose spiral.
   const garland = svg('g', { class: 'garland' }, root)
-  for (let i = 1; i < TIERS; i += 1.4) {
-    const { top, bot, half } = tierBounds(Math.floor(i))
-    const y1 = top + (bot - top) * 0.45
-    const y2 = bot - 6
-    const x1 = CX - half * 0.62
-    const x2 = CX + half * 0.78
-    const path = `M${x1} ${y1} Q${CX} ${y2 + 18} ${x2} ${y2 - 10}`
-    svg('path', { d: path, stroke: 'url(#ribbon-gold)', 'stroke-width': 2.2, fill: 'none', opacity: 0.9 }, garland)
-    for (let t = 0; t <= 1; t += 0.06) {
+  const garlandTiers = [1, 2, 3, 5, 6]
+  garlandTiers.forEach((ti, n) => {
+    const { top, bot } = tierBounds(ti)
+    const ya = top + (bot - top) * 0.5
+    const yb = top + (bot - top) * 0.82
+    const flip = n % 2 === 1
+    const [yl, yr] = flip ? [yb, ya] : [ya, yb]
+    const x1 = CX - edgeHalf(ti, yl) * 0.97
+    const x2 = CX + edgeHalf(ti, yr) * 0.97
+    const cy = Math.max(yl, yr) + 16
+    const path = `M${x1.toFixed(1)} ${yl.toFixed(1)} Q${CX} ${cy.toFixed(1)} ${x2.toFixed(1)} ${yr.toFixed(1)}`
+    svg('path', { d: path, stroke: 'url(#ribbon-gold)', 'stroke-width': 2, fill: 'none', opacity: 0.85 }, garland)
+    for (let t = 0.02; t <= 0.98; t += 0.045) {
       const bx = (1 - t) ** 2 * x1 + 2 * (1 - t) * t * CX + t * t * x2
-      const by = (1 - t) ** 2 * y1 + 2 * (1 - t) * t * (y2 + 18) + t * t * (y2 - 10)
-      svg('circle', { cx: bx.toFixed(1), cy: by.toFixed(1), r: 2.6, fill: '#ffd76a' }, garland)
+      const by = (1 - t) ** 2 * yl + 2 * (1 - t) * t * cy + t * t * yr
+      // Beads near the edge are a little smaller and darker: they're turning round the tree.
+      const edge = Math.min(t, 1 - t)
+      svg('circle', { cx: bx.toFixed(1), cy: by.toFixed(1), r: edge < 0.08 ? 2 : 2.6, fill: edge < 0.08 ? '#c99a3a' : '#ffd76a' }, garland)
     }
-  }
+  })
 
-  // Classic baubles.
+  // Classic baubles hanging from branch tips, never on top of each other or of a friend's ornament.
   const baubles = svg('g', { class: 'baubles' }, root)
-  const colors = ['#d0363f', '#e0a526', '#3b82d6', '#c8d2e0', '#d0363f', '#9b3fd0']
-  for (let i = 0; i < 16; i++) {
-    const [x, y] = inside(r)
-    const c = colors[i % colors.length]
-    const rr = 6 + r() * 4
+  const colors = ['#d0363f', '#e0a526', '#3b82d6', '#c8d2e0', '#9b3fd0', '#2f9e63']
+  const taken: [number, number][] = [...FRIEND_SLOTS]
+  const free = (x: number, y: number, gap: number) => taken.every(([tx, ty]) => Math.hypot(tx - x, ty - y) >= gap)
+  const order = tipsAt.filter(([, , ti]) => ti > 0).sort(() => r() - 0.5)
+  let placed = 0
+  for (const [tx, ty] of order) {
+    if (placed >= 18) break
+    const rr = 6 + r() * 3.5
+    const hang = 6 + r() * 6
+    const x = tx
+    const y = ty + hang + rr
+    if (!free(x, y, 30)) continue
+    taken.push([x, y])
+    const c = colors[placed++ % colors.length]
+    svg('path', { d: `M${tx.toFixed(1)} ${(ty - 2).toFixed(1)} L${x.toFixed(1)} ${(y - rr - 2).toFixed(1)}`, stroke: '#d8c690', 'stroke-width': 0.9, opacity: 0.8 }, baubles)
+    svg('rect', { x: x - 2, y: y - rr - 3, width: 4, height: 3, rx: 0.6, fill: '#c9b27a' }, baubles)
     svg('circle', { cx: x, cy: y, r: rr, fill: c }, baubles)
+    svg('path', { d: `M${(x - rr).toFixed(1)} ${y.toFixed(1)} a${rr.toFixed(1)} ${(rr * 0.35).toFixed(1)} 0 0 0 ${(rr * 2).toFixed(1)} 0`, stroke: '#ffffff', 'stroke-width': 0.8, fill: 'none', opacity: 0.25 }, baubles)
     svg('circle', { cx: x - rr * 0.35, cy: y - rr * 0.35, r: rr * 0.45, fill: 'url(#bauble-shine)' }, baubles)
-    svg('rect', { x: x - 2, y: y - rr - 3, width: 4, height: 3, fill: '#c9b27a' }, baubles)
   }
 
   // Twinkling lights, each with its own glow.
@@ -142,6 +185,7 @@ export function buildTree(host: HTMLElement): void {
   const warm = ['#ffd27a', '#ff7a6b', '#ffe9b0', '#8fd0ff', '#ffb347', '#a8ff9e']
   for (let i = 0; i < 56; i++) {
     const [x, y] = inside(r)
+    if (!free(x, y, 11)) continue
     const c = warm[i % warm.length]
     const g = svg('g', { class: 'tl', style: `--d:${(r() * 4).toFixed(2)}s;--t:${(2.2 + r() * 2.6).toFixed(2)}s` }, lights)
     svg('circle', { cx: x, cy: y, r: 9, fill: c, opacity: 0.35, filter: 'url(#soft)' }, g)
@@ -171,11 +215,11 @@ export function buildTree(host: HTMLElement): void {
   const gifts = svg('g', { class: 'gifts' }, root)
   const giftDefs: [number, number, PresentLook][] = [
     // x, width, look. Back row first so the front row overlaps it.
-    [128, 62, { a: '#3a9a62', b: '#1f5a38', ribbon: '#f4f7fb', wrap: 'stripes' }],
-    [246, 70, { a: '#5b8ff0', b: '#2a50a3', ribbon: '#f2cf6b', wrap: 'stars' }],
-    [58, 86, { a: '#e0505a', b: '#8e1f29', ribbon: '#f2cf6b', wrap: 'dots' }],
-    [296, 88, { a: '#f0c35a', b: '#b07f18', ribbon: '#c8323c', wrap: 'flakes' }],
-    [178, 56, { a: '#f6f2ea', b: '#c9c0ad', ribbon: '#c8323c', wrap: 'dots' }]
+    [142, 64, { a: '#3a9a62', b: '#1f5a38', ribbon: '#f4f7fb', wrap: 'stripes' }],
+    [232, 74, { a: '#5b8ff0', b: '#2a50a3', ribbon: '#f2cf6b', wrap: 'stars' }],
+    [64, 84, { a: '#e0505a', b: '#8e1f29', ribbon: '#f2cf6b', wrap: 'dots' }],
+    [300, 86, { a: '#f0c35a', b: '#b07f18', ribbon: '#c8323c', wrap: 'flakes' }],
+    [184, 58, { a: '#f6f2ea', b: '#c9c0ad', ribbon: '#c8323c', wrap: 'dots' }]
   ]
   for (const [x, w, look] of giftDefs) {
     const k = w / 82
@@ -195,7 +239,7 @@ export function buildTree(host: HTMLElement): void {
 export function setFriendOrnaments(names: string[]): void {
   if (!friendLayer) return
   friendLayer.innerHTML = ''
-  const slots: [number, number][] = [[150, 300], [292, 268], [196, 392], [262, 430], [120, 450], [330, 400], [230, 210], [176, 238], [310, 470], [100, 380]]
+  const slots = FRIEND_SLOTS
   names.slice(0, slots.length).forEach((name, i) => {
     const [x, y] = slots[i]
     const g = svg('g', { class: 'friend', transform: `translate(${x} ${y})`, tabindex: 0, role: 'img', 'aria-label': name }, friendLayer!)

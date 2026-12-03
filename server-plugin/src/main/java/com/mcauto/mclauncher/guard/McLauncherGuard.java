@@ -161,7 +161,7 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 					if (!jarHashes.isEmpty()) previousJarHashes = jarHashes;
 					jarHashes = fresh;
 				}
-				getLogger().info("Modpack manifest loaded: " + jarHashes.size() + " allowed mod files.");
+				getLogger().info("Modpack manifest loaded: " + jarHashes.size() + " allowed mod and pack files.");
 			} catch (Exception e) {
 				getLogger().warning("Couldn't load the modpack manifest (" + e.getMessage() + "). Mod files are only checked by id until it loads.");
 			}

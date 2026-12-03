@@ -73,6 +73,86 @@ function sleigh(when = 0, gain = 0.05): void {
   }
 }
 
+// ---------------------------------------------------------------- click sounds
+
+type Synth = (c: AudioContext, out: AudioNode) => void
+/** Short decaying tone. */
+function tone(c: AudioContext, out: AudioNode, type: OscillatorType, from: number, to: number, peak: number, decay: number, at = 0): void {
+  const t = c.currentTime + at
+  const o = c.createOscillator()
+  const g = c.createGain()
+  o.type = type
+  o.frequency.setValueAtTime(from, t)
+  o.frequency.exponentialRampToValueAtTime(to, t + decay * 0.8)
+  env(g, t, peak, 0.002, decay)
+  o.connect(g).connect(out)
+  o.start(t)
+  o.stop(t + decay + 0.05)
+}
+/** Short filtered noise. */
+function hush(c: AudioContext, out: AudioNode, type: BiquadFilterType, freq: number, q: number, peak: number, decay: number): void {
+  const t = c.currentTime
+  const n = c.createBufferSource()
+  n.buffer = noiseBuffer(c, decay + 0.05)
+  const f = c.createBiquadFilter()
+  f.type = type
+  f.frequency.value = freq
+  f.Q.value = q
+  const g = c.createGain()
+  env(g, t, peak, 0.002, decay)
+  n.connect(f).connect(g).connect(out)
+  n.start(t)
+}
+
+const CLICKS: Record<string, Synth> = {
+  // Soft and round: a low felt "thock" with almost no top end.
+  cream: (c, out) => {
+    tone(c, out, 'sine', 300, 170, 0.26, 0.075)
+    tone(c, out, 'triangle', 620, 420, 0.035, 0.04)
+    hush(c, out, 'lowpass', 1300, 0.7, 0.09, 0.03)
+  },
+  // Even softer and lower, a little bouncy.
+  marshmallow: (c, out) => {
+    tone(c, out, 'sine', 210, 120, 0.3, 0.11)
+    tone(c, out, 'sine', 420, 260, 0.05, 0.06, 0.012)
+  },
+  // A bubble pop: the pitch jumps up.
+  pop: (c, out) => {
+    tone(c, out, 'sine', 380, 980, 0.18, 0.06)
+    hush(c, out, 'bandpass', 1800, 1.5, 0.03, 0.02)
+  },
+  // A small wooden key, like a marimba.
+  wood: (c, out) => {
+    tone(c, out, 'sine', 640, 600, 0.16, 0.09)
+    tone(c, out, 'sine', 1720, 1650, 0.04, 0.035)
+  },
+  // A step in fresh snow.
+  snow: (c, out) => {
+    hush(c, out, 'bandpass', 900, 0.9, 0.22, 0.05)
+    hush(c, out, 'highpass', 3500, 0.7, 0.03, 0.025)
+  },
+  // The old one: a blocky stone button.
+  stone: (c, out) => {
+    hush(c, out, 'bandpass', 2400, 4, 0.5, 0.035)
+    tone(c, out, 'square', 900, 420, 0.06, 0.045)
+  }
+}
+export const CLICK_SOUNDS = [
+  { id: 'cream', name: 'Cream', hint: 'Soft, low and round. Default.' },
+  { id: 'marshmallow', name: 'Marshmallow', hint: 'Softer and bouncier.' },
+  { id: 'pop', name: 'Pop', hint: 'A small bubble.' },
+  { id: 'wood', name: 'Wood', hint: 'A little marimba key.' },
+  { id: 'snow', name: 'Snow', hint: 'A step in fresh snow.' },
+  { id: 'stone', name: 'Stone', hint: 'The old blocky click.' }
+]
+let currentClick = localStorage.getItem('ml.clickSound') ?? 'cream'
+export const clickSound = () => currentClick
+export function setClickSound(id: string): void {
+  if (!CLICKS[id]) return
+  currentClick = id
+  localStorage.setItem('ml.clickSound', id)
+}
+
 export const sfx = {
   /** New chat message for you: two soft bell notes and a whisper of sleigh bells. */
   ping(): void {
@@ -91,30 +171,11 @@ export const sfx = {
     })
     sleigh(0.05, 0.012)
   },
-  /** Blocky UI click, like pressing a stone button. */
+  /** The UI click. Which one is picked in dev tools (default: cream). */
   click(): void {
     const a = audio()
     if (!a) return
-    const t = a.ctx.currentTime
-    const n = a.ctx.createBufferSource()
-    n.buffer = noiseBuffer(a.ctx, 0.05)
-    const bp = a.ctx.createBiquadFilter()
-    bp.type = 'bandpass'
-    bp.frequency.value = 2400
-    bp.Q.value = 4
-    const g = a.ctx.createGain()
-    env(g, t, 0.5, 0.001, 0.035)
-    n.connect(bp).connect(g).connect(a.out)
-    n.start(t)
-    const o = a.ctx.createOscillator()
-    const og = a.ctx.createGain()
-    o.type = 'square'
-    o.frequency.setValueAtTime(900, t)
-    o.frequency.exponentialRampToValueAtTime(420, t + 0.04)
-    env(og, t, 0.06, 0.001, 0.045)
-    o.connect(og).connect(a.out)
-    o.start(t)
-    o.stop(t + 0.06)
+    ;(CLICKS[currentClick] ?? CLICKS.cream)(a.ctx, a.out)
   },
   /** One notch of the case strip passing the marker: a short wooden tick. */
   tick(): void {
@@ -194,11 +255,14 @@ export const sfx = {
   tab(): void {
     sfx.click()
   },
-  /** The click every button makes, unless it already played its own sound for this press. */
-  buttonClick(): void {
-    const pressed = performance.now()
+  /**
+   * The click every button makes, unless it already played its own sound for this press.
+   * `since` is when the press happened (the event's timeStamp): any sound after that counts, even if the
+   * button's own handler took a while (opening the wardrobe used to play the click twice).
+   */
+  buttonClick(since: number): void {
     setTimeout(() => {
-      if (lastAt < pressed - 1) sfx.click()
+      if (lastAt < since) sfx.click()
     }, 0)
   },
   jingle(): void {

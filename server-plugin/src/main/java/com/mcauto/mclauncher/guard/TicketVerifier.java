@@ -20,7 +20,7 @@ import java.util.function.Supplier;
  * {"ticket":{v,uuid,issued,modpack,sig}, "mods":["id@ver"], "jars":[{"id","sha1"}], "packs":["vanilla",...], "agents":[...]}
  *
  * The ticket is signed by this server's own API (see ApiServer#ticket): sig = hex(HMAC-SHA256(secret, "1|uuid|issued|modpack")).
- * Every mod jar must match a file in the modpack manifest by SHA-1. Resource packs from files and Java agents are refused.
+ * Every mod jar and file resource pack must match a file in the modpack manifest by SHA-1. Java agents are refused.
  * No Bukkit imports here so it can be unit tested.
  */
 public final class TicketVerifier {
@@ -98,11 +98,25 @@ public final class TicketVerifier {
 		}
 		if (!bad.isEmpty()) return new Result(Status.BAD_MODS, bad);
 
-		// Only built-in packs and the server's own pack. Anything loaded from a file is refused.
+		// Built-in packs, the server's own pack, and the modpack's allowed packs (the companion mod sends each file
+		// pack's SHA-1 in "packFiles"; it must match a resourcepacks/ file of the manifest). Anything else is refused.
 		List<String> packs = strings(msg.get("packs"));
 		if (packs == null) return Result.of(Status.BAD_TICKET);
+		java.util.Map<String, String> packSha = new java.util.HashMap<>();
+		if (msg.has("packFiles") && msg.get("packFiles").isJsonArray()) {
+			for (JsonElement e : msg.getAsJsonArray("packFiles")) {
+				if (!e.isJsonObject()) continue;
+				JsonObject o = e.getAsJsonObject();
+				if (o.has("id") && o.has("sha1")) packSha.put(o.get("id").getAsString(), o.get("sha1").getAsString().toLowerCase());
+			}
+		}
+		Set<String> okFiles = allowedJars.get();
 		List<String> badPacks = new ArrayList<>();
-		for (String p : packs) if (p.startsWith("file/")) badPacks.add(p.substring(5));
+		for (String p : packs) {
+			if (!p.startsWith("file/")) continue;
+			String sha = packSha.get(p);
+			if (sha == null || !okFiles.contains(sha)) badPacks.add(p.substring(5));
+		}
 		if (!badPacks.isEmpty()) return new Result(Status.BAD_PACKS, badPacks);
 
 		return Result.of(Status.OK);
@@ -156,13 +170,14 @@ public final class TicketVerifier {
 		return out.toByteArray();
 	}
 
-	/** Reads SHA-1s of the mod jars from the modpack manifest JSON. */
+	/** Reads SHA-1s of the mod jars and allowed resource packs from the modpack manifest JSON. */
 	public static Set<String> jarHashes(String manifestJson) {
 		Set<String> out = new java.util.HashSet<>();
 		JsonArray files = JsonParser.parseString(manifestJson).getAsJsonObject().getAsJsonArray("files");
 		for (JsonElement e : files) {
 			JsonObject f = e.getAsJsonObject();
-			if (f.get("path").getAsString().startsWith("mods/")) out.add(f.get("sha1").getAsString().toLowerCase());
+			String path = f.get("path").getAsString();
+			if (path.startsWith("mods/") || path.startsWith("resourcepacks/")) out.add(f.get("sha1").getAsString().toLowerCase());
 		}
 		return out;
 	}

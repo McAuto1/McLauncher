@@ -84,6 +84,8 @@ export const apiPlayers = () => raw<{ players: PublicPlayer[] }>('GET', '/api/pl
 
 export const apiMe = () => call<Me>('GET', '/api/me')
 export const apiOpen = (req: { door: string } | { bonus: string }) => call<OpenResult>('POST', '/api/open', req)
+/** Found a secret in McLauncher: the server gives its reward (once). */
+export const apiSecret = (id: string) => call<{ item: string; fresh: boolean }>('POST', '/api/secret', { id })
 export const apiEquip = (slot: string, item: string | null) => call<Record<string, string>>('POST', '/api/equip', { slot, item })
 export const apiTicket = (modpack: string) =>
   call<{ v: number; uuid: string; issued: number; modpack: string; sig: string }>('POST', '/api/ticket', { modpack })

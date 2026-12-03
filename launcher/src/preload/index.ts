@@ -22,6 +22,7 @@ const api = {
   players: () => ipcRenderer.invoke('api:players'),
   openCase: (req: { door: string } | { bonus: string }) => ipcRenderer.invoke('api:open', req),
   equip: (slot: string, item: string | null) => ipcRenderer.invoke('api:equip', slot, item),
+  claimSecret: (id: string) => ipcRenderer.invoke('api:secret', id),
   grant: (player: string, caseId: string, count: number) => ipcRenderer.invoke('api:grant', player, caseId, count),
   give: (player: string, item: string) => ipcRenderer.invoke('api:give', player, item),
   pausedList: () => ipcRenderer.invoke('api:paused'),

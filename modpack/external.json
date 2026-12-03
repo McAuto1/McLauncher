@@ -1,0 +1,23 @@
+{
+  "_note": "Files McLauncher downloads straight from their creator's official page (Modrinth), checked by SHA-1. make-manifest.mjs adds these to manifest.json. Check every new one by hand first.",
+  "files": [
+    {
+      "path": "mods/sodium-fabric-0.9.3+mc26.3.jar",
+      "name": "Sodium",
+      "url": "https://cdn.modrinth.com/data/AANobbMI/versions/tFcTKXDx/sodium-fabric-0.9.3%2Bmc26.3.jar",
+      "sha1": "818009279d57d8c8c4fa814e685e7c9122f7677f"
+    },
+    {
+      "path": "mods/lithium-fabric-0.26.4+mc26.3.jar",
+      "name": "Lithium",
+      "url": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/Lal8mJGR/lithium-fabric-0.26.4%2Bmc26.3.jar",
+      "sha1": "b87fcae581c1ff1b3aac8314004c9d7616f90827"
+    },
+    {
+      "path": "resourcepacks/Fullbright 9.0.zip",
+      "name": "Fullbright",
+      "url": "https://cdn.modrinth.com/data/iyoYpBBJ/versions/g5feD6N7/Fullbright%209.0.zip",
+      "sha1": "aef9da057e5f38257d8d419cc096487540d102cf"
+    }
+  ]
+}

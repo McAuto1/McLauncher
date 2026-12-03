@@ -2,11 +2,11 @@ import { app } from 'electron'
 import { join } from 'node:path'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { Client } from 'minecraft-launcher-core'
-import { CONFIG, type LaunchStep, type Settings } from '../shared/config'
+import { CONFIG, type Content, type LaunchStep, type Settings } from '../shared/config'
 import { session } from './auth'
 import { ensureJava, javaComponent } from './java'
-import { addModsArg, clearManaged, getManifest, guardFolders, packDir, syncPack } from './modpack'
-import { clearTicket, sanitizeOptions, writeAdvent, writeLook, writeServer, writeTicket } from './ticket'
+import { addModsArg, clearManaged, getManifest, guardFolders, installPacks, packDir, syncPack } from './modpack'
+import { clearTicket, sanitizeOptions, writeAdvent, writeLook, writeServer, writeSplashes, writeTicket } from './ticket'
 import { ApiError, apiMe, apiPing, apiReport, apiTicket } from './api'
 import { getJson } from './net'
 
@@ -71,14 +71,16 @@ export async function launch(
   const manifest = await getManifest(CONFIG.manifestUrl)
   const removed = await clearManaged(gameDir, manifest)
   const sync = await syncPack(root, manifest, CONFIG.manifestUrl)
-  if (sync.tampered.length) {
-    const what = `McLauncher's modpack files were changed: ${sync.tampered.join(', ')}`
+  // McLauncher's game folder is its own: nobody adds mods, resource packs or shaders there by hand.
+  const tampered = [...sync.tampered, ...removed.map((r) => `${r} (added)`)]
+  if (tampered.length) {
+    const what = `McLauncher's game files were changed: ${tampered.join(', ')}`
     await reportTamper(what, log)
     throw new Tampered(`${what}. Your account is paused until an admin checks it.`)
   }
+  const allowedPacks = await installPacks(root, gameDir, manifest)
   const count = manifest.files.filter((f) => f.path.startsWith('mods/')).length
   report({ id: 'mods', label: `Modpack ${manifest.version} · ${count} mods match`, state: 'ok' })
-  for (const r of removed) report({ id: `rm-${r}`, label: `Extra file removed: ${r}`, state: 'warn' })
 
   report({ id: 'java', label: 'Getting Java', state: 'run' })
   const component = await javaComponent(manifest.minecraft)
@@ -89,7 +91,7 @@ export async function launch(
   const fabricId = await ensureFabric(root, manifest.minecraft, manifest.fabricLoader, log)
   report({ id: 'fabric', label: `Fabric ${manifest.fabricLoader}`, state: 'ok' })
 
-  const dropped = await sanitizeOptions(gameDir)
+  const dropped = await sanitizeOptions(gameDir, allowedPacks)
   for (const p of dropped) report({ id: `rp-${p}`, label: `Resource pack turned off: ${p}`, state: 'warn' })
 
   report({ id: 'ticket', label: 'Getting your join ticket', state: 'run' })
@@ -103,6 +105,10 @@ export async function launch(
   }
 
   await writeServer(gameDir, CONFIG.serverName, `${CONFIG.serverAddress}:${CONFIG.serverPort}`)
+  try {
+    const content = await getJson<Partial<Content>>(CONFIG.contentUrl)
+    if (Array.isArray(content.splashes) && content.splashes.length) await writeSplashes(gameDir, content.splashes)
+  } catch { /* keep last time's phrases (or the mod's own) */ }
   try {
     const me = await apiMe()
     await writeLook(gameDir, { base: CONFIG.cosmeticsUrl, uuid: me.uuid, equipped: me.equipped })

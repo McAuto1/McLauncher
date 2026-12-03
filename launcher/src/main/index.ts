@@ -10,9 +10,9 @@ import { login, logout, restore } from './auth'
 import { launch, refreshAdvent, rootDir, Tampered } from './game'
 import { pingServer } from './status'
 import { getJson, sha1File } from './net'
-import { clearManaged, getManifest, lastManifest, packDir, syncPack, type Manifest } from './modpack'
+import { clearManaged, getManifest, installPacks, lastManifest, packDir, syncPack, type Manifest } from './modpack'
 import { sanitizeOptions } from './ticket'
-import { apiEquip, apiGive, apiGrant, apiMe, apiOpen, apiPaused, apiPing, apiPlayers, apiUnpause, forgetApiSession } from './api'
+import { apiEquip, apiGive, apiGrant, apiMe, apiOpen, apiPaused, apiPing, apiPlayers, apiReport, apiSecret, apiUnpause, forgetApiSession } from './api'
 import { cosmeticsResponse, loadCatalog } from './cosmetics'
 import { chatSignIn } from './chat'
 import { mcSongFile, mcTracks } from './mcmusic'
@@ -22,6 +22,9 @@ let running = false
 const gameLog: string[] = []
 
 const settingsFile = () => join(app.getPath('userData'), 'settings.json')
+// Dev only: try an unpublished modpack from this PC (MCL_DEV_MANIFEST=http://localhost:8765/manifest.json).
+if (!app.isPackaged && process.env.MCL_DEV_MANIFEST) (CONFIG as { manifestUrl: string }).manifestUrl = process.env.MCL_DEV_MANIFEST
+
 const musicDir = () => (app.isPackaged ? join(process.resourcesPath, 'music') : join(app.getAppPath(), 'resources', 'music'))
 const AUDIO = new Set(['.mp3', '.ogg', '.wav', '.m4a', '.flac', '.opus'])
 
@@ -123,7 +126,7 @@ ipcMain.handle('content', async (): Promise<Content> => {
   try { return { ...DEFAULT_CONTENT, ...(await getJson<Partial<Content>>(CONFIG.contentUrl)) } } catch { return DEFAULT_CONTENT }
 })
 
-const KNOWN_MODS: Record<string, string> = { 'fabric-api': 'Fabric API', 'mclauncher-companion': 'McLauncher Companion' }
+const KNOWN_MODS: Record<string, string> = { 'fabric-api': 'Fabric API', 'mclauncher-companion': 'McLauncher Companion', 'sodium-fabric': 'Sodium', 'lithium-fabric': 'Lithium' }
 
 /** What the forced modpack contains, and whether the files on this PC match it byte for byte. */
 ipcMain.handle('modpack:list', async (): Promise<{ ok: boolean; version?: string; minecraft?: string; loader?: string; mods: ModEntry[] }> => {
@@ -157,8 +160,13 @@ ipcMain.handle('modpack:verify', async (): Promise<Result<{ version: string; rem
     const m = await getManifest(CONFIG.manifestUrl)
     const removed = await clearManaged(gameDir, m)
     const r = await syncPack(rootDir(), m, CONFIG.manifestUrl)
-    if (r.tampered.length) return { ok: false, error: 'McLauncher’s own files were changed. Press Play to check your account.' }
-    const packs = await sanitizeOptions(gameDir)
+    // Extra files in McLauncher's game folder count as tampering here too, so Verify can't be used to tidy them away.
+    const changed = [...r.tampered, ...removed.map((x) => `${x} (added)`)]
+    if (changed.length) {
+      await apiReport(`McLauncher's game files were changed: ${changed.join(', ')}`).catch(() => undefined)
+      return { ok: false, error: 'McLauncher’s game files were changed. Your account is paused until an admin checks it.' }
+    }
+    const packs = await sanitizeOptions(gameDir, await installPacks(rootDir(), gameDir, m))
     return { ok: true, data: { version: m.version, removed, downloaded: r.downloaded, packs } }
   } catch (e) {
     return { ok: false, error: errMsg(e) }
@@ -181,6 +189,7 @@ ipcMain.handle('api:open', wrap(async (req: { door: string } | { bonus: string }
   return r
 }))
 ipcMain.handle('api:equip', wrap((slot: string, item: string | null) => apiEquip(slot, item)))
+ipcMain.handle('api:secret', wrap((id: string) => apiSecret(id)))
 ipcMain.handle('api:grant', wrap((player: string, caseId: string, count: number) => apiGrant(player, caseId, count)))
 ipcMain.handle('api:give', wrap((player: string, item: string) => apiGive(player, item)))
 ipcMain.handle('api:paused', wrap(() => apiPaused()))

@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.5",
+  "version": "2026.12.7",
   "minecraft": "26.3",
   "fabricLoader": "0.20.1",
   "managedFolders": [
@@ -14,9 +14,27 @@
       "sha1": "fcbba93cdddf717dcd35238370f1798ebb7dae46"
     },
     {
-      "path": "mods/mclauncher-companion-1.3.0.jar",
-      "url": "files/mods/mclauncher-companion-1.3.0.jar",
-      "sha1": "dbf928faa39e4f46be6ac2c022f95960be98346d"
+      "path": "mods/mclauncher-companion-1.5.0.jar",
+      "url": "files/mods/mclauncher-companion-1.5.0.jar",
+      "sha1": "cdbaac59abe57cce2331ac55cf998591b9ce9de0"
+    },
+    {
+      "path": "mods/sodium-fabric-0.9.3+mc26.3.jar",
+      "name": "Sodium",
+      "url": "https://cdn.modrinth.com/data/AANobbMI/versions/tFcTKXDx/sodium-fabric-0.9.3%2Bmc26.3.jar",
+      "sha1": "818009279d57d8c8c4fa814e685e7c9122f7677f"
+    },
+    {
+      "path": "mods/lithium-fabric-0.26.4+mc26.3.jar",
+      "name": "Lithium",
+      "url": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/Lal8mJGR/lithium-fabric-0.26.4%2Bmc26.3.jar",
+      "sha1": "b87fcae581c1ff1b3aac8314004c9d7616f90827"
+    },
+    {
+      "path": "resourcepacks/Fullbright 9.0.zip",
+      "name": "Fullbright",
+      "url": "https://cdn.modrinth.com/data/iyoYpBBJ/versions/g5feD6N7/Fullbright%209.0.zip",
+      "sha1": "aef9da057e5f38257d8d419cc096487540d102cf"
     }
   ]
 }

@@ -1,6 +1,8 @@
 import { SLOTS, type Me, type PublicPlayer, type Rarity, type Slot, type UiConfig } from '../shared/config'
 import { cos, itemById, L, rarityIndex } from './cosmetics'
 import { $, esc } from './util'
+import { CLICK_SOUNDS, clickSound, setClickSound, sfx } from './sfx'
+import type { Activity } from './chat'
 
 // ---------- test profiles and test friends ----------
 // Test profiles are saved on this PC (looks and doors) and are real chat accounts with a Test tag.
@@ -8,7 +10,11 @@ import { $, esc } from './util'
 
 type Look = Partial<Record<Slot, string>>
 export interface FakeProfile { name: string; equipped: Look; doors: Record<string, string>; created: number }
-export interface FakeFriend { name: string; online: boolean; equipped: Look; lastSeen: number }
+export interface FakeFriend { name: string; online: boolean; equipped: Look; lastSeen: number; status?: Activity; dnd?: boolean }
+/** A test friend's status (older saves only had online yes/no). */
+export const fakeStatus = (f: FakeFriend): { activity: Activity; dnd: boolean } =>
+  ({ activity: f.status ?? (f.online ? 'launcher' : 'offline'), dnd: !!f.dnd && (f.status ?? (f.online ? 'launcher' : 'offline')) !== 'offline' })
+const STATUS_NAMES: Record<Activity, string> = { offline: 'Offline', launcher: 'In McLauncher', minecraft: 'Minecraft open', lgs: 'Playing La Gran Serie' }
 
 const PSKEY = 'ml.devProfiles'
 const AKEY = 'ml.devActive'
@@ -80,7 +86,7 @@ function bestOf(ids: string[]): Rarity | undefined {
 export function fakePlayers(): Array<PublicPlayer & { test: true }> {
   return fake.friends.map((f) => {
     const ids = Object.values(f.equipped).filter((x): x is string => !!x)
-    return { uuid: f.name, name: f.name, equipped: { ...f.equipped }, items: ids.length, best: bestOf(ids), online: f.online, lastSeen: f.lastSeen, test: true }
+    return { uuid: f.name, name: f.name, equipped: { ...f.equipped }, items: ids.length, best: bestOf(ids), online: fakeStatus(f).activity !== 'offline', lastSeen: f.lastSeen, test: true }
   })
 }
 
@@ -90,9 +96,13 @@ function freeName(): string {
   const left = NAMES.filter((n) => !taken.has(n.toLowerCase()))
   return left.length ? left[Math.floor(Math.random() * left.length)] : `Tester${fake.friends.length + 1}`
 }
-function newFriend(name?: string, online = Math.random() < 0.5): FakeFriend {
-  return { name: name || freeName(), online, equipped: randomLook(), lastSeen: Math.round(Date.now() / 1000 - Math.random() * 3 * 86400) }
+function newFriend(name?: string, status?: Activity): FakeFriend {
+  const all: Activity[] = ['offline', 'offline', 'launcher', 'minecraft', 'lgs']
+  const st = status ?? all[Math.floor(Math.random() * all.length)]
+  return { name: name || freeName(), online: st !== 'offline', status: st, dnd: st !== 'offline' && Math.random() < 0.2, equipped: randomLook(), lastSeen: Math.round(Date.now() / 1000 - Math.random() * 3 * 86400) }
 }
+const statusOptions = (cur: Activity) =>
+  (Object.keys(STATUS_NAMES) as Activity[]).map((a) => `<option value="${a}" ${a === cur ? 'selected' : ''}>${STATUS_NAMES[a]}</option>`).join('')
 const validName = (n: string) => /^[A-Za-z0-9_]{1,16}$/.test(n)
 const PROFILE_NAMES = ['TestElf', 'TestReindeer', 'TestSnowman', 'TestPenguin', 'TestCookie', 'TestStar']
 function freeProfileName(): string {
@@ -244,19 +254,26 @@ export function renderDev(ctx: DevCtx): void {
       <p class="muted small">Made-up players for the Friends tab and the tree. Each gets a random outfit.</p>
       <div class="dev-row">
         <label class="field"><span>Name</span><input class="input" id="dev-friend-name" placeholder="Random" maxlength="16" spellcheck="false"></label>
-        <label class="check dev-online"><input type="checkbox" id="dev-friend-online" checked><span>Online</span></label>
+        <label class="field"><span>Status</span><select class="input" id="dev-friend-status">${statusOptions('launcher')}</select></label>
       </div>
       <div class="row gap wrap"><button class="btn-primary" id="dev-friend-add">Add friend</button><button class="btn-ghost" id="dev-friend-five">Add 5</button>${fake.friends.length ? '<button class="btn-ghost" id="dev-friend-clear">Remove all</button>' : ''}</div>
       ${fake.friends.length ? `<ul class="dev-friends">${fake.friends.map((f, i) => `<li>
         <span class="dev-friend-name">${esc(f.name)}</span>
-        <label class="check"><input type="checkbox" data-fonline="${i}" ${f.online ? 'checked' : ''}><span>Online</span></label>
+        <select class="input sm" data-fstatus="${i}" aria-label="Status of ${esc(f.name)}">${statusOptions(fakeStatus(f).activity)}</select>
+        <label class="check"><input type="checkbox" data-fdnd="${i}" ${f.dnd ? 'checked' : ''}><span>DND</span></label>
         <button class="btn-ghost sm" data-flook="${i}">New look</button>
         <button class="icon-btn sm" data-fdel="${i}" aria-label="Remove ${esc(f.name)}"><svg><use href="#i-x"/></svg></button>
       </li>`).join('')}</ul>` : ''}
     </section>
     <section class="set-group">
-      <h3 class="title-sm">Easter eggs</h3>
+      <h3 class="title-sm">Secrets</h3>
+      <p class="muted small">Shows the secret without giving the reward.</p>
       <div class="row gap wrap">${Object.keys(ctx.eggs).map((k) => `<button class="btn-ghost" data-egg="${esc(k)}">${esc(k)}</button>`).join('')}</div>
+    </section>
+    <section class="set-group">
+      <h3 class="title-sm">Click sound</h3>
+      <p class="muted small">The sound every button and tab makes. Saved on this PC.</p>
+      <div class="dev-sounds">${CLICK_SOUNDS.map((c) => `<label class="dev-sound${c.id === clickSound() ? ' on' : ''}"><input type="radio" name="dev-click" value="${c.id}" ${c.id === clickSound() ? 'checked' : ''}><b>${esc(c.name)}</b><small>${esc(c.hint)}</small></label>`).join('')}</div>
     </section>
     <section class="set-group">
       <h3 class="title-sm">Share</h3>
@@ -397,7 +414,7 @@ export function renderDev(ctx: DevCtx): void {
     const name = $<HTMLInputElement>('dev-friend-name').value.trim()
     if (name && !validName(name)) return ctx.toast('Names use letters, numbers and _ (up to 16).')
     if (name && fake.friends.some((f) => f.name.toLowerCase() === name.toLowerCase())) return ctx.toast(`${name} is already there.`)
-    fake.friends.push(newFriend(name, $<HTMLInputElement>('dev-friend-online').checked))
+    fake.friends.push(newFriend(name, $<HTMLSelectElement>('dev-friend-status').value as Activity))
     changed()
   })
   on('dev-friend-five', () => {
@@ -408,12 +425,26 @@ export function renderDev(ctx: DevCtx): void {
     fake.friends = []
     changed()
   })
-  host.querySelectorAll<HTMLInputElement>('[data-fonline]').forEach((el) => {
+  host.querySelectorAll<HTMLSelectElement>('[data-fstatus]').forEach((el) => {
     el.onchange = () => {
-      const f = fake.friends[Number(el.dataset.fonline)]
-      f.online = el.checked
-      if (!el.checked) f.lastSeen = Math.round(Date.now() / 1000)
+      const f = fake.friends[Number(el.dataset.fstatus)]
+      f.status = el.value as Activity
+      f.online = f.status !== 'offline'
+      if (!f.online) f.lastSeen = Math.round(Date.now() / 1000)
       changed()
+    }
+  })
+  host.querySelectorAll<HTMLInputElement>('[data-fdnd]').forEach((el) => {
+    el.onchange = () => {
+      fake.friends[Number(el.dataset.fdnd)].dnd = el.checked
+      changed()
+    }
+  })
+  host.querySelectorAll<HTMLInputElement>('input[name=dev-click]').forEach((el) => {
+    el.onchange = () => {
+      setClickSound(el.value)
+      host.querySelectorAll('.dev-sound').forEach((l) => l.classList.toggle('on', l.contains(el)))
+      sfx.click()
     }
   })
   host.querySelectorAll<HTMLButtonElement>('[data-flook]').forEach((b) => (b.onclick = () => {

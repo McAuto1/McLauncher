@@ -158,7 +158,7 @@
 .pcard-avatar { position: relative; width: 64px; height: 64px; margin-top: -32px; margin-bottom: var(--s-1); border-radius: 12px; padding: 4px; background: rgb(8 16 36); }
 .pcard-avatar img { display: block; width: 56px; height: 56px; border-radius: 8px; image-rendering: pixelated; }
 .pcard-dot { position: absolute; right: -2px; bottom: -2px; width: 16px; height: 16px; border-radius: 50%; background: var(--snow-600); border: 4px solid rgb(8 16 36); }
-.pcard.is-on .pcard-dot { background: var(--creeper-300); }
+.pcard.is-on .pcard-dot:not([class*="st-"]) { background: var(--creeper-300); }
 .pcard-name { font-size: var(--fs-18); font-weight: 800; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pcard-state { font-size: var(--fs-12); color: var(--text-3); font-weight: 700; }
 .pcard.is-on .pcard-state { color: var(--creeper-300); }
@@ -207,7 +207,7 @@
 .chip.ok { color: var(--creeper-300); background: rgb(143 220 106 / 0.12); }
 .chip.bad { color: var(--holly-400); background: rgb(224 80 90 / 0.12); }
 .chip.missing { color: var(--lantern-300); background: rgb(255 217 143 / 0.1); }
-.mods-foot { display: grid; grid-template-columns: 1fr auto; gap: var(--s-6); align-items: start; padding-top: var(--s-4); border-top: 1px solid var(--border); }
+.mods-foot { display: grid; grid-template-columns: 1fr; gap: var(--s-6); align-items: start; padding-top: var(--s-4); border-top: 1px solid var(--border); }
 .rules { display: grid; gap: var(--s-2); }
 .verify { display: grid; justify-items: end; gap: var(--s-2); max-width: 260px; text-align: right; }
 
@@ -229,7 +229,7 @@
 .input:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
 select.input option, select.input optgroup { background: var(--midnight-850); }
 
-/* ---------- Easter eggs ---------- */
+/* ---------- Secrets ---------- */
 .logo { position: relative; }
 .logo.exploded .creeper { visibility: hidden; }
 .logo-shoe { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); object-fit: contain; filter: drop-shadow(0 4px 8px rgb(0 0 0 / 0.5)); animation: land 0.7s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
@@ -288,3 +288,77 @@ select.input option, select.input optgroup { background: var(--midnight-850); }
 }
 
 .play.blocked { filter: saturate(0.3); cursor: not-allowed; }
+
+/* ---------- Presence: five states ---------- */
+:root {
+  --st-offline: #6b7590;
+  --st-dnd: #f0474f;
+  --st-launcher: #4fa3ff;
+  --st-minecraft: #5fd068;
+  --st-lgs: #b26cff;
+}
+.st-dot { position: absolute; right: -3px; bottom: -3px; width: 12px; height: 12px; border-radius: 50%; background: var(--st-offline); border: 3px solid var(--midnight-900); }
+.st-dot[hidden] { display: none; }
+.st-offline { background: var(--st-offline); }
+.st-launcher { background: var(--st-launcher); }
+.st-minecraft { background: var(--st-minecraft); }
+.st-lgs { background: var(--st-lgs); box-shadow: 0 0 6px 1px rgb(178 108 255 / 0.7); }
+/* DND: red with a small bar, plus a ring in the colour of what they're really doing. */
+.st-dnd { background: var(--st-dnd); }
+.st-dnd::after { content: ''; position: absolute; left: 50%; top: 50%; width: 55%; height: 2px; translate: -50% -50%; border-radius: 1px; background: #fff; }
+.st-dnd.st-under-launcher { outline: 2px solid var(--st-launcher); }
+.st-dnd.st-under-minecraft { outline: 2px solid var(--st-minecraft); }
+.st-dnd.st-under-lgs { outline: 2px solid var(--st-lgs); }
+.head-wrap { position: relative; display: inline-flex; flex: none; }
+.pcard-dot.st-dnd::after { width: 50%; }
+.pcard.st-is-launcher .pcard-state { color: var(--st-launcher); }
+.pcard.st-is-minecraft .pcard-state { color: var(--st-minecraft); }
+.pcard.st-is-lgs .pcard-state { color: var(--st-lgs); }
+.pcard.st-is-lgs { border-color: rgb(178 108 255 / 0.45); }
+
+/* ---------- Friends: add, requests, remove ---------- */
+.friends-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-4); flex-wrap: wrap; }
+.friend-add { position: relative; display: flex; gap: var(--s-2); width: min(340px, 100%); }
+.friend-add .btn-primary { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.friend-add svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.friend-suggest { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 20; display: grid; gap: 2px; padding: 4px; border-radius: var(--r-md); background: var(--surface-strong); }
+.friend-suggest[hidden] { display: none; }
+.suggest-row { display: flex; align-items: center; gap: var(--s-2); min-height: 34px; padding: 4px var(--s-2); border-radius: var(--r-sm); color: var(--text-2); font-weight: 700; text-align: left; }
+.suggest-row:hover { background: var(--surface-hover); color: var(--text); }
+.suggest-row img { border-radius: 4px; image-rendering: pixelated; }
+.friend-note { min-height: 1.4em; margin: calc(var(--s-2) * -1) 0 var(--s-3); color: var(--text-2); }
+.friend-requests { margin-bottom: var(--s-5); }
+.friend-requests[hidden] { display: none; }
+.friend-requests .title-sm { margin-bottom: var(--s-2); }
+.req-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.req { display: flex; align-items: center; gap: var(--s-3); padding: 6px var(--s-3); border-radius: var(--r-md); background: rgb(255 255 255 / 0.04); }
+.req img { border-radius: 5px; image-rendering: pixelated; }
+.req-name { flex: 1; min-width: 0; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.req-actions { display: flex; align-items: center; gap: var(--s-2); }
+.pcard-body { position: relative; }
+.pcard-remove { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; color: var(--text-3); opacity: 0; transition: opacity var(--t-fast), background var(--t-fast), color var(--t-fast); }
+.pcard:hover .pcard-remove, .pcard-remove:focus-visible, .pcard-remove.armed { opacity: 1; }
+.pcard-remove:hover { background: rgb(255 255 255 / 0.08); color: var(--text); }
+.pcard-remove.armed { background: var(--holly-500); color: #fff; }
+.pcard-remove svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+
+/* ---------- Profile pop-up: do not disturb ---------- */
+.pop-dnd { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: var(--s-2); padding: var(--s-2); border-radius: var(--r-sm); cursor: pointer; }
+.pop-dnd:hover { background: var(--surface-hover); }
+.pop-dnd input { accent-color: var(--st-dnd); }
+.pop-dnd svg { width: 16px; height: 16px; fill: none; stroke: var(--st-dnd); stroke-width: 2; stroke-linejoin: round; }
+.pop-dnd span { display: grid; }
+.pop-dnd b { font-size: var(--fs-13); }
+.pop-dnd small { font-size: 11px; color: var(--text-3); line-height: 1.3; }
+
+/* ---------- Dev tools: click sounds ---------- */
+.dev-sounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s-2); }
+.dev-sound { display: grid; gap: 1px; padding: var(--s-2) var(--s-3); border-radius: var(--r-sm); border: 1px solid var(--border); cursor: pointer; }
+.dev-sound input { position: absolute; opacity: 0; pointer-events: none; }
+.dev-sound small { color: var(--text-3); font-size: 11px; }
+.dev-sound:hover { background: var(--surface-hover); }
+.dev-sound:has(input:checked) { border-color: var(--lantern-400); background: rgb(255 196 92 / 0.08); }
+.dev-sound:has(input:focus-visible) { outline: 2px solid var(--focus); }
+
+/* ---------- Wardrobe: secret items ---------- */
+.tile-tag.secret { color: var(--st-lgs); }

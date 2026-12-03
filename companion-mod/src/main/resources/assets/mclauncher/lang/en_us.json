@@ -15,5 +15,8 @@
   "mclauncher.countdown.new_year_eve": "New Year's Eve! New Year in %s",
   "mclauncher.countdown.new_year_day": "Happy New Year!",
   "mclauncher.countdown.hm": "%s h %s min",
-  "mclauncher.countdown.m": "%s min"
+  "mclauncher.countdown.m": "%s min",
+  "mclauncher.packs.title": "Resource Packs",
+  "mclauncher.packs.none": "No allowed packs yet. McLauncher adds them when you press Play.",
+  "mclauncher.packs.note": "Only packs La Gran Serie allows. McLauncher installs them. Adding or changing pack files pauses your account."
 }

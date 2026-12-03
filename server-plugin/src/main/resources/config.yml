@@ -20,6 +20,8 @@ manifest-url: "https://raw.githubusercontent.com/McAuto1/McLauncher/main/modpack
 allowed-mods:
   - mclauncher-companion
   - fabric-api
+  - sodium
+  - lithium
 
 # Cosmetics: where catalog.json and the textures live. Must end with a slash.
 cosmetics-url: "https://raw.githubusercontent.com/McAuto1/McLauncher/main/modpack/cosmetics/"

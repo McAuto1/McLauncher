@@ -54,9 +54,10 @@
     { "id": "cape_sleigh", "type": "cape", "rarity": "epic", "name": { "en": "Santa's Sleigh", "es": "Trineo de Papá Noel" }, "texture": "capes/sleigh.png" },
     { "id": "cape_frozen", "type": "cape", "rarity": "epic", "name": { "en": "Frozen Crest", "es": "Escudo Helado" }, "texture": "capes/frozen.png" },
     { "id": "cape_lgs", "type": "cape", "rarity": "epic", "name": { "en": "La Gran Serie", "es": "La Gran Serie" }, "texture": "capes/lgs.png" },
-    { "id": "cape_lumen", "type": "cape", "rarity": "legendary", "name": { "en": "Lumen Math", "es": "Lumen Math" }, "texture": "capes/lumen.png" },
+    { "id": "cape_lumen", "type": "cape", "rarity": "legendary", "name": { "en": "Lumen Math", "es": "Lumen Math" }, "texture": "capes/lumen.png", "secret": "lumen" },
     { "id": "cape_star", "type": "cape", "rarity": "legendary", "name": { "en": "Golden Star", "es": "Estrella Dorada" }, "texture": "capes/star.png" },
-    { "id": "cape_arech", "type": "cape", "rarity": "legendary", "name": { "en": "Arech Shoe", "es": "Arech Zapato" }, "texture": "capes/arech.png" },
+    { "id": "cape_arech", "type": "cape", "rarity": "legendary", "name": { "en": "Arech Shoe", "es": "Arech Zapato" }, "texture": "capes/arech.png", "secret": "shoe" },
+    { "id": "cape_moon", "type": "cape", "rarity": "legendary", "name": { "en": "Arech Moon", "es": "Arech Luna" }, "texture": "capes/moon.png", "secret": "moon" },
 
     { "id": "cape_custom_1", "type": "cape", "rarity": "rare", "enabled": false, "name": { "en": "YesDrip's Cape 1", "es": "Capa de YesDrip 1" }, "texture": "capes/custom-1.png" },
     { "id": "cape_custom_2", "type": "cape", "rarity": "rare", "enabled": false, "name": { "en": "YesDrip's Cape 2", "es": "Capa de YesDrip 2" }, "texture": "capes/custom-2.png" },
@@ -94,6 +95,7 @@
     { "id": "card_candy", "type": "card", "rarity": "uncommon", "name": { "en": "Candy Stripes", "es": "Rayas de Caramelo" }, "card": { "colors": ["#c8323c", "#ff8a92"], "pattern": "stripes", "accent": "#ffffff" } },
     { "id": "card_village", "type": "card", "rarity": "rare", "name": { "en": "Night Village", "es": "Pueblo de Noche" }, "card": { "colors": ["#0b1630", "#2a4478"], "pattern": "village", "accent": "#ffd36b" } },
     { "id": "card_aurora", "type": "card", "rarity": "epic", "name": { "en": "Aurora", "es": "Aurora" }, "card": { "colors": ["#071226", "#1b6b5a"], "pattern": "aurora", "accent": "#7cffc4" } },
-    { "id": "card_golden", "type": "card", "rarity": "legendary", "name": { "en": "Golden Hour", "es": "Hora Dorada" }, "card": { "colors": ["#3a2205", "#ffb52e"], "pattern": "sparkle", "accent": "#fff1b8" } }
+    { "id": "card_golden", "type": "card", "rarity": "legendary", "name": { "en": "Golden Hour", "es": "Hora Dorada" }, "card": { "colors": ["#3a2205", "#ffb52e"], "pattern": "sparkle", "accent": "#fff1b8" } },
+    { "id": "card_driller", "type": "card", "rarity": "legendary", "name": { "en": "Arech Driller", "es": "Arech Driller" }, "card": { "colors": ["#0b2414", "#2f7a26"], "pattern": "cash", "accent": "#c8f59a" }, "secret": "driller" }
   ]
 }

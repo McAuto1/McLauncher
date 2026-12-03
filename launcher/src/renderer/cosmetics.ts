@@ -1,7 +1,7 @@
 import type { CaseType, Catalog, CatalogItem, L10n, Me, PublicPlayer, Rarity, Slot } from '../shared/config'
 import { esc, head } from './util'
 import { lang, t } from './i18n'
-import { testTag } from './chat'
+import { statusText, testTag, type Activity } from './chat'
 
 /** Everything the renderer knows about cases and items. Filled by main.ts. */
 export const cos = {
@@ -85,6 +85,8 @@ export function patternBg(pattern: string, accent: string): string {
       return `linear-gradient(170deg, transparent 20%, ${a}40 35%, transparent 50%), linear-gradient(160deg, transparent 45%, ${a}30 60%, transparent 75%)`
     case 'sparkle':
       return svgUrl(`<g fill='${a}'><path d='M12 4l1.6 5.4L19 11l-5.4 1.6L12 18l-1.6-5.4L5 11l5.4-1.6z' opacity='.8'/><path d='M40 26l1 3.2 3.2 1-3.2 1-1 3.2-1-3.2-3.2-1 3.2-1z' opacity='.6'/></g>`, 52, 44)
+    case 'cash':
+      return svgUrl(`<g fill='${a}' font-family='Georgia,serif' font-weight='700'><text x='6' y='20' font-size='15' opacity='.45'>$</text><text x='34' y='44' font-size='11' opacity='.3'>$</text><rect x='30' y='8' width='18' height='9' rx='1.5' opacity='.22'/><rect x='4' y='34' width='18' height='9' rx='1.5' opacity='.18'/></g>`, 56, 52)
     default:
       return 'none'
   }
@@ -166,6 +168,10 @@ export interface CardData {
   test?: boolean
   /** Their chat id, if they are in the chat (shows a Message button). */
   chatId?: string
+  /** Friends: what they're doing right now (replaces online). */
+  status?: { activity: Activity; dnd: boolean }
+  /** Friends: chat id to unfriend (shows a remove button). */
+  removeId?: string
 }
 
 function seen(ts: number | undefined): string {
@@ -186,14 +192,22 @@ export function cardHtml(p: CardData): string {
     .map((s) => itemById(p.equipped[s]))
     .filter((x): x is CatalogItem => !!x)
   const best = rarityOf(p.best)
-  const state = p.online === undefined ? '' : p.online ? t('friends.online') : seen(p.lastSeen) || t('friends.offline')
-  return `<article class="pcard${p.online ? ' is-on' : ''}" style="--c1:${card.colors[0]};--c2:${card.colors[1]};--accent:${card.accent}">
+  const st = p.status
+  const on = st ? st.activity !== 'offline' : !!p.online
+  const state = st
+    ? (st.activity === 'offline' ? seen(p.lastSeen) || t('presence.offline') : statusText(st))
+    : p.online === undefined ? '' : p.online ? t('friends.online') : seen(p.lastSeen) || t('friends.offline')
+  const dot = st
+    ? `<i class="pcard-dot st-${st.dnd ? 'dnd' : st.activity}" title="${esc(statusText(st))}"></i>`
+    : p.online !== undefined ? '<i class="pcard-dot"></i>' : ''
+  return `<article class="pcard${on ? ' is-on' : ''}${st ? ` st-is-${st.activity}` : ''}" style="--c1:${card.colors[0]};--c2:${card.colors[1]};--accent:${card.accent}">
     <div class="pcard-banner" style="background:${patternBg(card.pattern, card.accent)}, linear-gradient(135deg, ${card.colors[0]}, ${card.colors[1]})"></div>
     <div class="pcard-body">
-      <div class="pcard-avatar"><img src="${head(p.uuid || p.name, 64)}" alt="" width="56" height="56">${p.online !== undefined ? '<i class="pcard-dot"></i>' : ''}</div>
+      <div class="pcard-avatar"><img src="${head(p.uuid || p.name, 64)}" alt="" width="56" height="56">${dot}</div>
       <h3 class="pcard-name"><span style="${gradientText(name?.colors)}">${esc(p.name)}</span>${testTag(p)}</h3>
       ${state ? `<p class="pcard-state">${esc(state)}</p>` : ''}
       <div class="pcard-wear">${wear.length ? wear.map((w) => `<span class="pcard-item" title="${esc(L(w.name))}" style="--r:${rarityOf(w.rarity)?.color}">${iconHtml(w, 26)}</span>`).join('') : `<span class="pcard-none">${esc(t('card.nothing'))}</span>`}</div>
+      ${p.removeId ? `<button class="pcard-remove" data-unfriend="${esc(p.removeId)}" title="${esc(t('friends.remove'))}" aria-label="${esc(t('friends.remove'))}"><svg><use href="#i-x"/></svg></button>` : ''}
       ${p.chatId && !p.you ? `<button class="btn-ghost sm pcard-dm" data-chat-id="${esc(p.chatId)}"><svg><use href="#i-chat"/></svg>${esc(t('friends.message'))}</button>` : ''}
       ${p.items !== undefined ? `<p class="pcard-stats"><b>${esc(t('card.items', { n: p.items }))}</b>${best ? `<span class="pcard-best"><span style="color:${best.color}">${esc(L(best.name))}</span> <span class="muted">${esc(t('card.best'))}</span></span>` : ''}</p>` : ''}
     </div>

@@ -1,9 +1,10 @@
 // Edit these before you ship McLauncher to your friends.
 export const CONFIG = {
   serverName: 'La Gran Serie',
-  // Local test server for now (server-local/start.bat). Change both to the real host when moving: see MIGRATION.md.
-  serverAddress: 'localhost', // your server's public IP or domain
-  serverPort: 25565,
+  // Test server on TickHosting (free plan, renew every 12h, sleeps until someone joins). The port comes from the
+  // subdomain's SRV record. Local server instead: 'localhost' / 25565. Real host later: see MIGRATION.md.
+  serverAddress: 'lgstest.mineserver.uno', // your server's public IP or domain
+  serverPort: 40223,
 
   minecraft: '26.3',
   fabricLoader: '0.20.1',
@@ -97,6 +98,9 @@ export interface Content {
   friends: string[]
   secretSanta: { drawDate: string; note: string }
   news: string[]
+  /** Title screen phrases in Minecraft. "
+" makes a second line. */
+  splashes?: string[]
   ui?: Partial<UiConfig>
 }
 
@@ -119,6 +123,8 @@ export interface CatalogItem {
   colors?: string[]
   particle?: string
   card?: { colors: [string, string]; pattern: string; accent: string }
+  /** Only found through this secret (never in cases). */
+  secret?: string
 }
 export interface CaseType { id: string; when: string; name: L10n; colors: [string, string]; odds: Record<Rarity, number> }
 export interface Catalog {

@@ -1,9 +1,10 @@
 import { join, relative, sep, basename, delimiter } from 'node:path'
-import { readdir, rm, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { readdir, rm, mkdir, readFile, writeFile, copyFile } from 'node:fs/promises'
 import { watch, type FSWatcher } from 'node:fs'
 import { download, getJson, sha1File } from './net'
 
-export interface ModpackFile { path: string; url: string; sha1: string }
+/** url is relative to the manifest, or a full address (resource packs come from their creator's official page). */
+export interface ModpackFile { path: string; url: string; sha1: string; name?: string }
 export interface Manifest {
   version: string
   minecraft: string
@@ -107,6 +108,25 @@ export async function syncPack(root: string, manifest: Manifest, manifestUrl: st
   await writeFile(join(dir, RECORD), JSON.stringify(installed, null, 1))
   await writeFile(join(dir, MANIFEST), JSON.stringify(manifest))
   return { manifest, downloaded, tampered }
+}
+
+/**
+ * Puts the allowed resource packs (resourcepacks/ files of the manifest, already checked in <root>/pack) into the
+ * game folder, and tells the companion mod which they are (config/mclauncher-packs.json). Its in-game Resource Packs
+ * screen only offers these. Returns their pack ids ("file/<name>") for options.txt.
+ */
+export async function installPacks(root: string, gameDir: string, manifest: Manifest): Promise<string[]> {
+  const packs = manifest.files.filter((f) => f.path.startsWith('resourcepacks/') && !f.path.slice(14).includes('/'))
+  for (const f of packs) {
+    const target = join(gameDir, f.path)
+    await mkdir(join(gameDir, 'resourcepacks'), { recursive: true })
+    if ((await sha1File(target)) !== f.sha1) await copyFile(join(packDir(root), f.path), target)
+  }
+  await mkdir(join(gameDir, 'config'), { recursive: true })
+  await writeFile(join(gameDir, 'config', 'mclauncher-packs.json'), JSON.stringify({
+    packs: packs.map((f) => ({ file: basename(f.path), name: f.name ?? basename(f.path).replace(/\.zip$/i, ''), sha1: f.sha1 }))
+  }, null, 1))
+  return packs.map((f) => `file/${basename(f.path)}`)
 }
 
 /** The -Dfabric.addMods value: every mod jar of the pack, separated like PATH. */

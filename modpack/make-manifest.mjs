@@ -26,13 +26,16 @@ const files = walk(filesDir)
     return { path, url: `files/${path}`, sha1: createHash('sha1').update(readFileSync(p)).digest('hex') }
   })
 
+// Files from their creator's official page (e.g. resource packs whose licence forbids re-uploading them).
+const external = JSON.parse(readFileSync(join(here, 'external.json'), 'utf8')).files
+
 const manifest = {
   version,
   minecraft: '26.3',
   fabricLoader: '0.20.1',
   managedFolders: ['mods', 'resourcepacks', 'shaderpacks'],
-  files
+  files: [...files, ...external]
 }
 writeFileSync(join(here, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
-console.log(`manifest.json: ${files.length} files, version ${version}`)
+console.log(`manifest.json: ${files.length} files + ${external.length} external, version ${version}`)
 console.log('Allowed mod ids for the plugin config: open each jar\'s fabric.mod.json, or check the kick log.')

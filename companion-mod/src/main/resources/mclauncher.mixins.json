@@ -2,6 +2,13 @@
   "required": true,
   "package": "com.mcauto.mclauncher.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["AvatarRendererMixin", "GuiMixin"],
-  "injectors": { "defaultRequire": 1 }
+  "client": [
+    "AvatarRendererMixin",
+    "GuiMixin",
+    "SplashManagerMixin",
+    "TitleScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

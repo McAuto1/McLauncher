@@ -15,5 +15,8 @@
   "mclauncher.countdown.new_year_eve": "¡Nochevieja! Año Nuevo en %s",
   "mclauncher.countdown.new_year_day": "¡Feliz Año Nuevo!",
   "mclauncher.countdown.hm": "%s h %s min",
-  "mclauncher.countdown.m": "%s min"
+  "mclauncher.countdown.m": "%s min",
+  "mclauncher.packs.title": "Paquetes de recursos",
+  "mclauncher.packs.none": "Aún no hay paquetes permitidos. McLauncher los añade al pulsar Jugar.",
+  "mclauncher.packs.note": "Solo los paquetes que permite La Gran Serie. McLauncher los instala. Añadir o cambiar archivos de paquetes pausa tu cuenta."
 }

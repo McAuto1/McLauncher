@@ -622,3 +622,21 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 16px; heigh
 .play.update:disabled { cursor: progress; }
 .play.update:disabled .play-fill { opacity: 0.45; background: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.2) 0 10px, transparent 10px 20px), var(--lantern-300); animation: stripes 0.8s linear infinite; }
 .play.update:disabled .play-label { font-size: var(--fs-13); }
+
+/* Version in the title bar, after the name. */
+.titlebar-ver { margin-left: var(--s-2); font-size: 11px; font-weight: 700; color: var(--text-3); opacity: 0.7; font-variant-numeric: tabular-nums; }
+
+/* Friends tab: how many friends are around. */
+.tab-count { margin-left: 4px; font-variant-numeric: tabular-nums; color: var(--st-minecraft, #5fd068); }
+.tab-count[hidden] { display: none; }
+
+/* Close button on every page but Play: back to Play. */
+.page-panel > .panel { position: relative; }
+.panel-close { position: absolute; top: var(--s-4); right: var(--s-4); z-index: 3; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; color: var(--text-2); background: rgb(255 255 255 / 0.05); transition: background var(--t-fast), color var(--t-fast), transform var(--t-fast); }
+.panel-close:hover { background: rgb(255 255 255 / 0.12); color: var(--text); transform: rotate(90deg); }
+.panel-close svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.page-panel > .panel > .panel-head { padding-right: 44px; }
+@media (prefers-reduced-motion: reduce) { .panel-close:hover { transform: none; } }
+
+/* Profile head with its status dot. */
+.profile .head-wrap .st-dot { border-color: var(--midnight-950); }

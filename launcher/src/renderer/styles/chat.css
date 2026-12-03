@@ -187,3 +187,12 @@ button.msg-name:hover { color: var(--lantern-300); text-decoration: underline; }
 @media (max-width: 960px) {
   .chat-panel { grid-template-columns: 200px 1fr; }
 }
+
+/* Delete (own messages in the first 5 minutes, admins always). Two clicks. */
+.msg { position: relative; }
+.msg-del { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; color: var(--text-3); background: var(--midnight-850); opacity: 0; transition: opacity var(--t-fast), background var(--t-fast), color var(--t-fast); }
+.msg:hover .msg-del, .msg-del:focus-visible, .msg-del.armed { opacity: 1; }
+.msg-del:hover { color: var(--text); }
+.msg-del.armed { background: var(--holly-500); color: #fff; }
+.msg-del svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.chat-conv .head-wrap .st-dot { right: -2px; bottom: -2px; width: 11px; height: 11px; border-width: 2px; border-color: var(--midnight-850); }

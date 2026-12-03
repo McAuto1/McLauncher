@@ -25,9 +25,12 @@ import { caseById, caseForDoor, cardHtml, cos, doors, gradientText, itemById, L,
 import { renderAdvent, type AdventCtx } from './advent'
 import { renderWardrobe, wardrobeVisible, type WardrobeCtx } from './wardrobe'
 import { playCase, rollLocal } from './caseOpen'
-import { applyUi, DEFAULT_UI, fake, fakeMe, fakePlayers, isDev, localUi, normalizeUi, renderDev, saveFake, saveLocalUi, testPlayer, type DevCtx } from './devtools'
-import { initEggs, renderSecretCount, showDriller, showLumen, showMoon } from './eggs'
-import { chatPlayers, chatShown, createTestProfile, deleteTestProfile, openDm, renderChat, setChatAccount, testTag, type ChatCtx } from './chat'
+import { applyUi, DEFAULT_UI, fake, fakeMe, fakePlayers, fakeStatus, isDev, localUi, normalizeUi, renderDev, saveFake, saveLocalUi, testPlayer, type DevCtx } from './devtools'
+import { initSecrets, previewSecret, renderSecretCount, showDriller, showLumen, showMoon, tabPressed } from './secrets'
+import {
+  acceptFriend, addFriend, chatPlayers, chatShown, createTestProfile, deleteTestProfile, friendLists, isDnd, myProfile, openDm, removeFriend,
+  renderChat, setActivity, setChatAccount, setDnd, statusOf, statusText, testTag, type Activity, type ChatCtx, type FriendRow
+} from './chat'
 
 declare global { interface Window { ml: Api } }
 const ml = window.ml
@@ -86,7 +89,7 @@ function toast(text: string, action?: { label: string; run: () => void }): void 
 document.addEventListener('click', (e) => {
   const b = (e.target as Element).closest('button')
   if (!b || b.disabled) return
-  sfx.buttonClick()
+  sfx.buttonClick(e.timeStamp)
 })
 
 // ---------- window ----------
@@ -113,6 +116,19 @@ function openPage(page: string): void {
   chatShown(page === 'chat')
 }
 
+// Every page except Play gets an X that goes back to Play.
+document.querySelectorAll<HTMLElement>('.page-panel > .panel').forEach((panel) => {
+  const b = document.createElement('button')
+  b.className = 'panel-close'
+  b.dataset.i18nLabel = 'page.close'
+  b.innerHTML = '<svg><use href="#i-x"/></svg>'
+  b.onclick = () => {
+    sfx.tab()
+    openPage('home')
+  }
+  panel.prepend(b)
+})
+
 // ---------- chat (left rail) ----------
 const chatCtx: ChatCtx = {
   isOpen: () => view.dataset.page === 'chat',
@@ -122,7 +138,17 @@ const chatCtx: ChatCtx = {
     b.textContent = dmCount ? (dmCount > 9 ? '9+' : String(dmCount)) : ''
     b.classList.toggle('dot', !dmCount)
   },
-  players: () => renderFriends()
+  players: () => renderFriends(),
+  friendRequest: (from) => {
+    if (!isDnd()) sfx.ping()
+    toast(t('friends.newRequest', { name: from.name }), {
+      label: t('friends.accept'),
+      run: async () => {
+        $('toast').hidden = true
+        try { await acceptFriend(from.id) } catch (e) { toast((e as Error).message) }
+      }
+    })
+  }
 }
 $('btn-chat').onclick = () => {
   if (view.dataset.page !== 'chat') sfx.tab()
@@ -133,6 +159,7 @@ allTabs().forEach((tab) => {
   tab.onclick = () => {
     if (tab.getAttribute('aria-selected') !== 'true') sfx.tab()
     openPage(tab.dataset.page!)
+    tabPressed(tab.dataset.page!)
   }
   tab.onkeydown = (e) => {
     const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
@@ -416,42 +443,147 @@ async function refreshStatus(): Promise<void> {
   renderFriends()
 }
 function renderOrnaments(): void {
-  setFriendOrnaments([...(status?.names ?? []), ...fake.friends.filter((f) => f.online).map((f) => f.name)])
+  const around = friendLists().friends.filter((r) => r.activity !== 'offline').map((r) => r.profile.name)
+  const fakes = isDev(account?.name) ? fake.friends.filter((f) => fakeStatus(f).activity !== 'offline').map((f) => f.name) : []
+  setFriendOrnaments([...around, ...fakes])
 }
 
 // ---------- friends ----------
-// Everyone: players from the game server (when it's on), everyone in the chat (works without the server),
-// YesDrip's other test profiles, and test friends. Chat players get a Message button.
+// Real friends need a request and an accept (stored in the chat database). Status comes from everyone's
+// launcher, and from the La Gran Serie server itself for who's playing there. YesDrip also sees test friends.
+const RANK: Record<Activity, number> = { lgs: 0, minecraft: 1, launcher: 2, offline: 3 }
+const plain = (u: string) => u.replace(/-/g, '').toLowerCase()
+
+function friendCard(r: FriendRow): CardData & { lastSeen: number } {
+  const look = cos.players.find((p) => plain(p.uuid) === plain(r.profile.mc_uuid))
+  return {
+    name: r.profile.name, uuid: r.profile.test ? r.profile.name : r.profile.mc_uuid, equipped: look?.equipped ?? {},
+    items: look?.items, best: look?.best, lastSeen: Math.max(look?.lastSeen ?? 0, Date.parse(r.profile.last_seen) / 1000 || 0),
+    test: r.profile.test, chatId: r.profile.id, removeId: r.profile.id, status: { activity: r.activity, dnd: r.dnd }
+  }
+}
+
 function renderFriends(): void {
   if (!content) return
-  const online = new Set(status?.names ?? [])
-  const mine = who()?.name.toLowerCase()
   const grid = $('friend-list')
-  const chat = chatPlayers()
-  const key = (name: string, test?: boolean) => `${test ? 't' : 'r'}:${name.toLowerCase()}`
-  const chatId = new Map(chat.map((p) => [key(p.name, p.test), p.id]))
-  const list = new Map<string, CardData & { lastSeen: number }>()
-  const add = (p: CardData & { lastSeen: number }) => {
-    const k = key(p.name, p.test)
-    if (list.has(k) || (!p.test === !testing() && p.name.toLowerCase() === mine)) return
-    list.set(k, { ...p, chatId: chatId.get(k) })
-  }
-  if (cos.playersOk) for (const p of cos.players) add({ ...p, online: p.online || online.has(p.name) })
+  const lists = friendLists()
+  const signedIn = !!myProfile()
+  const cards = lists.friends.map(friendCard)
   if (isDev(account?.name)) {
-    for (const p of fake.profiles) if (p.name !== testing()?.name) add(testPlayer(p))
-    for (const p of fakePlayers()) add(p)
+    for (const p of fakePlayers()) {
+      const f = fake.friends.find((x) => x.name === p.name)!
+      cards.push({ ...p, status: fakeStatus(f) })
+    }
   }
-  for (const p of chat) add({ name: p.name, uuid: p.test ? p.name : p.mc_uuid, equipped: {}, online: online.has(p.name), lastSeen: Date.parse(p.last_seen) / 1000, test: p.test })
-  if (!cos.playersOk) for (const n of [...online, ...content.friends]) add({ name: n, uuid: n, equipped: {}, online: online.has(n), lastSeen: 0 })
-  const all = [...list.values()].sort((a, b) => Number(b.online) - Number(a.online) || Number(!!a.test) - Number(!!b.test) || b.lastSeen - a.lastSeen)
-  $('friends-sub').textContent = cos.playersOk || chat.length
-    ? t('friends.sub', { n: all.filter((p) => p.online).length, m: all.length })
-    : t('friends.noApi')
-  grid.innerHTML = all.length ? all.map((p) => cardHtml(p)).join('') : `<p class="muted">${esc(t('friends.empty'))}</p>`
+  cards.sort((a, b) => RANK[a.status!.activity] - RANK[b.status!.activity] || a.name.localeCompare(b.name))
+  const around = cards.filter((c) => c.status!.activity !== 'offline').length
+  const count = $('friends-count')
+  count.hidden = !signedIn && !cards.length
+  count.textContent = `(${around})`
+  $('friends-sub').textContent = signedIn || cards.length ? t('friends.subN', { n: around, m: cards.length }) : t('friends.signIn')
+  grid.innerHTML = cards.length
+    ? cards.map((p) => cardHtml(p)).join('')
+    : signedIn ? `<p class="muted friends-empty">${esc(t('friends.none'))}</p>` : ''
   grid.querySelectorAll<HTMLButtonElement>('[data-chat-id]').forEach((b) => (b.onclick = async () => {
     openPage('chat')
     if (!(await openDm(b.dataset.chatId!))) toast(t('friends.noChat'))
   }))
+  // Unfriend takes two clicks.
+  grid.querySelectorAll<HTMLButtonElement>('[data-unfriend]').forEach((b) => (b.onclick = async () => {
+    if (!b.classList.contains('armed')) {
+      grid.querySelectorAll('.armed').forEach((x) => x.classList.remove('armed'))
+      b.classList.add('armed')
+      b.title = t('friends.removeSure')
+      return
+    }
+    try { await removeFriend(b.dataset.unfriend!) } catch (e) { toast((e as Error).message) }
+  }))
+
+  const req = $('friend-requests')
+  req.hidden = !lists.incoming.length && !lists.outgoing.length
+  req.innerHTML = req.hidden ? '' : `<h3 class="title-sm">${esc(t('friends.requests'))}</h3><ul class="req-list">${[
+    ...lists.incoming.map((r) => reqRow(r, `<button class="btn-primary sm" data-accept="${esc(r.profile.id)}">${esc(t('friends.accept'))}</button>
+      <button class="btn-ghost sm" data-decline="${esc(r.profile.id)}">${esc(t('friends.decline'))}</button>`)),
+    ...lists.outgoing.map((r) => reqRow(r, `<span class="small muted">${esc(t('friends.sent'))}</span>
+      <button class="btn-ghost sm" data-decline="${esc(r.profile.id)}">${esc(t('friends.cancel'))}</button>`))
+  ].join('')}</ul>`
+  req.querySelectorAll<HTMLButtonElement>('[data-accept]').forEach((b) => (b.onclick = () => friendAction(b, () => acceptFriend(b.dataset.accept!))))
+  req.querySelectorAll<HTMLButtonElement>('[data-decline]').forEach((b) => (b.onclick = () => friendAction(b, () => removeFriend(b.dataset.decline!))))
+
+  renderOrnaments()
+  renderMyStatus()
+}
+const reqRow = (r: FriendRow, actions: string) => `<li class="req">
+  <img src="${head(r.profile.test ? r.profile.name : r.profile.mc_uuid, 32)}" alt="" width="32" height="32">
+  <span class="req-name">${esc(r.profile.name)}${testTag(r.profile)}</span><span class="req-actions">${actions}</span></li>`
+async function friendAction(b: HTMLButtonElement, fn: () => Promise<void>): Promise<void> {
+  b.disabled = true
+  try { await fn() } catch (e) { toast((e as Error).message); b.disabled = false }
+}
+
+// Add friend: type a name; suggestions are everyone in McLauncher who isn't a friend yet.
+function suggestions(q: string) {
+  const lists = friendLists()
+  const taken = new Set([...lists.friends, ...lists.incoming, ...lists.outgoing].map((r) => r.profile.id))
+  const me = myProfile()?.id
+  const query = q.trim().toLowerCase()
+  return chatPlayers()
+    .filter((p) => p.id !== me && !taken.has(p.id) && (!query || p.name.toLowerCase().includes(query)))
+    .sort((a, b) => RANK[statusOf(a).activity] - RANK[statusOf(b).activity] || a.name.localeCompare(b.name))
+    .slice(0, 6)
+}
+function renderSuggest(): void {
+  const box = $('friend-suggest')
+  const input = $<HTMLInputElement>('friend-q')
+  const list = document.activeElement === input ? suggestions(input.value) : []
+  box.hidden = !list.length
+  box.innerHTML = list.map((p) => `<button type="button" class="suggest-row" data-suggest="${esc(p.name)}">
+    <img src="${head(p.test ? p.name : p.mc_uuid, 24)}" alt="" width="24" height="24"><span>${esc(p.name)}${testTag(p)}</span></button>`).join('')
+  box.querySelectorAll<HTMLButtonElement>('[data-suggest]').forEach((b) => (b.onpointerdown = (e) => {
+    e.preventDefault()
+    input.value = b.dataset.suggest!
+    void sendRequest()
+  }))
+}
+async function sendRequest(): Promise<void> {
+  const input = $<HTMLInputElement>('friend-q')
+  const note = $('friend-note')
+  const name = input.value.trim()
+  if (!name) return
+  if (!myProfile()) { note.textContent = t('friends.signIn'); return }
+  const p = chatPlayers().find((x) => x.name.toLowerCase() === name.toLowerCase() && x.id !== myProfile()!.id)
+  if (!p) { note.textContent = t('friends.notFound', { name }); sfx.error(); return }
+  try {
+    const r = await addFriend(p.id)
+    note.textContent = r === 'accepted' ? t('friends.nowFriends', { name: p.name }) : r === 'already' ? t('friends.already') : t('friends.requestSent', { name: p.name })
+    input.value = ''
+    $('friend-suggest').hidden = true
+    if (r !== 'already') sfx.success()
+  } catch (e) {
+    note.textContent = (e as Error).message
+    sfx.error()
+  }
+}
+$('friend-add').onsubmit = (e) => { e.preventDefault(); void sendRequest() }
+$<HTMLInputElement>('friend-q').oninput = () => { $('friend-note').textContent = ''; renderSuggest() }
+$<HTMLInputElement>('friend-q').onfocus = renderSuggest
+$<HTMLInputElement>('friend-q').onblur = () => setTimeout(() => ($('friend-suggest').hidden = true), 100)
+
+// Your own status: the dot on your head in the play bar, and do not disturb in the profile pop-up.
+function renderMyStatus(): void {
+  const me = myProfile()
+  const dot = $('profile-dot')
+  dot.hidden = !me
+  if (!me) return
+  const s = { activity: (gameState === 'running' ? 'minecraft' : 'launcher') as Activity, dnd: isDnd() }
+  const shown = statusOf(me).activity === 'lgs' ? { ...s, activity: 'lgs' as Activity } : s
+  dot.className = `st-dot st-${shown.dnd ? 'dnd' : shown.activity}`
+  dot.title = statusText(shown)
+  $<HTMLInputElement>('pop-dnd').checked = isDnd()
+}
+$<HTMLInputElement>('pop-dnd').onchange = (e) => {
+  setDnd((e.target as HTMLInputElement).checked)
+  renderMyStatus()
 }
 
 // ---------- mods (read only: what the locked modpack contains) ----------
@@ -570,6 +702,7 @@ ml.onStep((s: LaunchStep) => {
 ml.onProgress((p: number) => ($('play-fill').style.width = `${Math.max(0, Math.min(100, p))}%`))
 ml.onStarted(() => {
   gameState = 'running'
+  setActivity('minecraft')
   sfx.success()
   music.pauseForGame()
   pauseSkin(true)
@@ -578,6 +711,7 @@ ml.onStarted(() => {
 })
 ml.onClosed((code: number | null) => {
   gameState = 'idle'
+  setActivity('launcher')
   music.resumeFromGame()
   pauseSkin(view.dataset.page !== 'home')
   renderPlay()
@@ -796,9 +930,9 @@ const devCtx: DevCtx = {
     if (it) playCase({ caseId, item: it.id, duplicate: false, preview: true })
   },
   eggs: {
-    'Arech Shoe': () => {
+    'Arech Shoe': () => previewSecret(() => {
       if (!$('logo').querySelector('.logo-shoe')) $('logo').click()
-    },
+    }),
     'Arech Driller': showDriller,
     'Arech Moon': () => {
       openPage('home')
@@ -850,6 +984,7 @@ addEventListener('keydown', (e) => {
   else if (!$('devtools').hidden) closeDev()
   else if (!$('profile-pop').hidden) toggleProfile(false)
   else if (!$('crash').hidden) show('crash', false)
+  else if (view.dataset.page !== 'home' && !document.querySelector('.overlay:not([hidden])') && !/INPUT|TEXTAREA/.test((e.target as HTMLElement).tagName)) openPage('home')
 })
 
 // ---------- updates ----------
@@ -901,6 +1036,7 @@ async function init(): Promise<void> {
   christmas = cfg.christmas
   mcVersion = cfg.minecraft
   $('hero-title').textContent = cfg.serverName
+  $('app-version').textContent = `v${cfg.version}`
   settings = await ml.getSettings()
   content = await ml.content()
   uiDefaults = normalizeUi(content.ui)
@@ -908,7 +1044,19 @@ async function init(): Promise<void> {
   applyUi(uiCfg)
   applySettings()
   await refreshCatalog()
-  initEggs({ toast, setCash: (on) => scene.setCash(on) })
+  initSecrets({
+    toast,
+    setCash: (on) => scene.setCash(on),
+    // Test profiles already own everything, and need a real sign-in for rewards.
+    claim: async (id) => {
+      if (!account || testing()) return null
+      const r: Result<{ item: string; fresh: boolean }> = await ml.claimSecret(id)
+      if (!r.ok) return null
+      if (r.data.fresh) refreshMe()
+      return r.data
+    },
+    itemName: (id) => L(itemById(id)?.name) || id
+  })
   openPage(uiCfg.tabs[0])
   renderLocalized()
   logLines.push(...((await ml.getLog()) as string[]))

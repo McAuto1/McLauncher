@@ -40,24 +40,37 @@
 
 .moon {
   position: absolute;
-  top: 9%;
-  right: 13%;
-  width: 64px;
-  height: 64px;
+  top: 7%;
+  right: 12%;
+  width: clamp(84px, 9cqw, 112px);
+  aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle at 38% 36%, #fffdf3 0%, #f3ecd6 55%, #d9d0b5 100%);
-  box-shadow: 0 0 40px 10px rgb(255 248 220 / 0.22), 0 0 140px 50px rgb(180 200 255 / 0.12);
+  /* Seas (the darker patches) and a soft terminator on the lower left. */
+  background:
+    radial-gradient(ellipse 22% 16% at 40% 34%, rgb(150 142 118 / 0.32), transparent 70%),
+    radial-gradient(ellipse 16% 22% at 58% 48%, rgb(150 142 118 / 0.28), transparent 70%),
+    radial-gradient(ellipse 26% 14% at 52% 70%, rgb(150 142 118 / 0.22), transparent 70%),
+    radial-gradient(ellipse 12% 10% at 70% 30%, rgb(150 142 118 / 0.24), transparent 70%),
+    radial-gradient(circle at 64% 34%, #fffdf3 0%, #f3ecd6 48%, #ddd3b6 78%, #b9ae90 100%);
+  box-shadow: 0 0 40px 10px rgb(255 248 220 / 0.2), 0 0 160px 60px rgb(180 200 255 / 0.1), inset -10px -12px 26px rgb(80 70 50 / 0.25);
 }
 .moon::after {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: 50%;
+  /* Craters: a bright rim on the lit side, a little shadow inside. */
   background:
-    radial-gradient(circle at 62% 60%, rgb(160 150 120 / 0.25) 0 9%, transparent 10%),
-    radial-gradient(circle at 35% 70%, rgb(160 150 120 / 0.2) 0 6%, transparent 7%),
-    radial-gradient(circle at 70% 30%, rgb(160 150 120 / 0.18) 0 5%, transparent 6%);
+    radial-gradient(circle at 30% 62%, rgb(120 110 88 / 0.35) 0 4%, rgb(255 250 230 / 0.4) 5%, transparent 6.5%),
+    radial-gradient(circle at 72% 64%, rgb(120 110 88 / 0.3) 0 6%, rgb(255 250 230 / 0.35) 7%, transparent 8.5%),
+    radial-gradient(circle at 46% 22%, rgb(120 110 88 / 0.3) 0 3%, rgb(255 250 230 / 0.35) 4%, transparent 5.5%),
+    radial-gradient(circle at 62% 84%, rgb(120 110 88 / 0.25) 0 2.5%, transparent 3.5%),
+    radial-gradient(circle at 22% 40%, rgb(120 110 88 / 0.22) 0 2%, transparent 3%);
 }
+/* The cabin's window flickers like a fire inside; its smoke drifts. */
+.cabin .cabin-glow { animation: breathe 3.2s ease-in-out infinite alternate; }
+.cabin .smoke { animation: smoke 7s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes smoke { from { transform: skewX(-6deg); opacity: 0.2 } to { transform: skewX(8deg) translateY(-3px); opacity: 0.32 } }
 
 /* ---------- Parallax layers ---------- */
 .layer {

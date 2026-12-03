@@ -26,7 +26,7 @@ import java.util.Set;
 
 /**
  * On every server join, send the McLauncher ticket plus a report of what this game is running:
- * mod ids, the SHA-1 of every mod jar, the selected resource packs and any Java agents.
+ * mod ids, the SHA-1 of every mod jar, the selected resource packs (with the SHA-1 of file packs) and any Java agents.
  * The Paper plugin kicks players whose report doesn't match the modpack.
  * Also draws everyone's McLauncher cosmetics (see {@link Cosmetics}).
  */
@@ -87,8 +87,17 @@ public class Companion implements ClientModInitializer {
 		msg.add("jars", jars);
 
 		JsonArray packs = new JsonArray();
-		for (String pack : client.getResourcePackRepository().getSelectedIds()) packs.add(pack);
+		JsonArray packFiles = new JsonArray();
+		for (String pack : client.getResourcePackRepository().getSelectedIds()) {
+			packs.add(pack);
+			if (!pack.startsWith("file/")) continue;
+			JsonObject f = new JsonObject();
+			f.addProperty("id", pack);
+			f.addProperty("sha1", AllowedPacks.sha1OfPack(pack));
+			packFiles.add(f);
+		}
 		msg.add("packs", packs);
+		msg.add("packFiles", packFiles);
 
 		JsonArray agents = new JsonArray();
 		for (String arg : ManagementFactory.getRuntimeMXBean().getInputArguments()) {

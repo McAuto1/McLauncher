@@ -11,14 +11,19 @@ import { sfx } from './sfx'
  * General is bridged with the game chat by McLauncherGuard when the server is on.
  */
 
-export interface Profile { id: string; mc_uuid: string; name: string; admin: boolean; test: boolean; last_seen: string }
-const COLS = 'id, mc_uuid, name, admin, test, last_seen'
+export type Activity = 'offline' | 'launcher' | 'minecraft' | 'lgs'
+export interface Profile {
+  id: string; mc_uuid: string; name: string; admin: boolean; test: boolean; last_seen: string
+  activity: Activity; dnd: boolean; seen_at: string | null; lgs_at: string | null
+}
+const COLS = 'id, mc_uuid, name, admin, test, last_seen, activity, dnd, seen_at, lgs_at'
+interface Friend { requester: string; addressee: string; accepted: boolean; created_at: string }
 interface Channel { id: string; name_en: string; name_es: string; sort: number; admin_only: boolean }
 interface Msg {
   id: number; channel: string; author: string | null; author_mc: string; author_name: string
-  body: string; source: 'launcher' | 'game'; created_at: string
+  body: string; source: 'launcher' | 'game'; created_at: string; deleted_at: string | null
 }
-interface Dm { id: number; sender: string; recipient: string; body: string; created_at: string; read_at: string | null }
+interface Dm { id: number; sender: string; recipient: string; body: string; created_at: string; read_at: string | null; deleted_at: string | null }
 type View = { kind: 'channel'; id: string } | { kind: 'dm'; id: string }
 
 export interface ChatCtx {
@@ -26,8 +31,10 @@ export interface ChatCtx {
   isOpen: () => boolean
   /** Rail badge: unread private messages, plus a dot for unread channel messages. */
   badge: (dms: number, channels: boolean) => void
-  /** The list of chat players changed (the Friends tab shows them). */
+  /** Players, their status, or friend requests changed (the Friends tab shows them). */
   players: () => void
+  /** Someone sent you a friend request. */
+  friendRequest: (from: Profile) => void
 }
 
 const PAGE = 80
@@ -50,6 +57,10 @@ const logs = new Map<string, Msg[]>()
 const full = new Set<string>()
 const unread = new Map<string, number>()
 let dms: Dm[] = []
+let friends: Friend[] = []
+/** What this launcher tells everyone: set by the app (launcher / minecraft) and the do-not-disturb switch. */
+let myActivity: Activity = 'launcher'
+let myDnd = localStorage.getItem('ml.dnd') === '1'
 let view: View = { kind: 'channel', id: 'general' }
 let picking = false
 let pickQuery = ''
@@ -70,7 +81,9 @@ const KNOWN: Record<string, Key> = {
   'You just sent that': 'chat.err.repeat',
   'You are muted for now': 'chat.err.muted',
   'Only admins post here': 'chat.err.admins',
-  'Empty message': 'chat.err.empty'
+  'Empty message': 'chat.err.empty',
+  'only delete your messages': 'chat.err.delete',
+  'Too many requests waiting': 'friends.err.many'
 }
 const friendly = (m: string) => {
   const k = Object.keys(KNOWN).find((x) => m.includes(x))
@@ -118,6 +131,7 @@ export async function setChatAccount(a: Account | null, c: ChatCtx, test: string
   full.clear()
   unread.clear()
   dms = []
+  friends = []
   if (!a) {
     state = 'off'
     await clientFor('main').auth.signOut({ scope: 'local' }).catch(() => {})
@@ -214,10 +228,11 @@ export async function openDm(id: string): Promise<boolean> {
 async function load(): Promise<void> {
   const sb = db()
   const uid = (await sb.auth.getUser()).data.user?.id
-  const [ch, pr, dm] = await Promise.all([
+  const [ch, pr, dm, fr] = await Promise.all([
     sb.from('channels').select('*').order('sort'),
     sb.from('profiles').select(COLS),
-    sb.from('dms').select('*').order('id', { ascending: false }).limit(500)
+    sb.from('dms').select('*').is('deleted_at', null).order('id', { ascending: false }).limit(500),
+    sb.from('friends').select('*')
   ])
   if (ch.error) throw ch.error
   if (pr.error) throw pr.error
@@ -228,6 +243,8 @@ async function load(): Promise<void> {
   me = (uid && profiles.get(uid)) || null
   if (!me) throw new Error(t('chat.noProfile'))
   dms = (dm.data as Dm[]).reverse()
+  friends = (fr.data as Friend[] | null) ?? []
+  void ping()
   if (!channels.some((c) => c.id === (view.kind === 'channel' ? view.id : ''))) view = { kind: 'channel', id: 'general' }
 
   // Unread per channel. The first time on this PC, everything already there counts as read.
@@ -243,7 +260,10 @@ async function load(): Promise<void> {
   live = sb.channel(`chat-${idKey}`)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (p) => void onMessage(p.new as Msg))
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'dms' }, (p) => void onDm(p.new as Dm))
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'dms' }, (p) => onDmRead(p.new as Dm))
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'dms' }, (p) => onDmChange(p.new as Dm))
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, (p) => onMessageChange(p.new as Msg))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, (p) => onProfile(p.new as Profile))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'friends' }, (p) => void onFriends(p.eventType, p.new as Friend))
     .subscribe()
   if (view.kind === 'channel') await loadChannel(view.id)
 }
@@ -251,7 +271,7 @@ async function load(): Promise<void> {
 async function loadChannel(id: string, older = false): Promise<void> {
   const have = logs.get(id) ?? []
   if (have.length && !older) return
-  let q = db().from('messages').select('*').eq('channel', id).order('id', { ascending: false }).limit(PAGE)
+  let q = db().from('messages').select('*').eq('channel', id).is('deleted_at', null).order('id', { ascending: false }).limit(PAGE)
   if (older && have.length) q = q.lt('id', have[0].id)
   const { data, error } = await q
   if (error) throw error
@@ -278,7 +298,7 @@ async function onMessage(m: Msg): Promise<void> {
   const looking = ctx.isOpen() && view.kind === 'channel' && view.id === m.channel && document.hasFocus()
   if (looking) localStorage.setItem(readKey(m.channel), String(m.id))
   else if (m.author !== me?.id) unread.set(m.channel, (unread.get(m.channel) ?? 0) + 1)
-  if (!looking && me && m.author !== me.id && new RegExp(`@${me.name}\\b`, 'i').test(m.body)) sfx.ping()
+  if (!looking && me && !myDnd && m.author !== me.id && new RegExp(`@${me.name}\\b`, 'i').test(m.body)) sfx.ping()
   render(looking)
 }
 
@@ -291,16 +311,154 @@ async function onDm(d: Dm): Promise<void> {
   const looking = ctx.isOpen() && view.kind === 'dm' && view.id === other && document.hasFocus()
   if (d.recipient === me?.id) {
     if (looking) void markRead(other)
-    else sfx.ping()
+    else if (!myDnd) sfx.ping()
   }
   render(looking)
 }
 
-function onDmRead(d: Dm): void {
-  const x = dms.find((y) => y.id === d.id)
-  if (x) x.read_at = d.read_at
+function onDmChange(d: Dm): void {
+  if (d.deleted_at) dms = dms.filter((y) => y.id !== d.id)
+  else {
+    const x = dms.find((y) => y.id === d.id)
+    if (x) x.read_at = d.read_at
+  }
   render()
 }
+
+function onMessageChange(m: Msg): void {
+  if (!m.deleted_at) return
+  const log = logs.get(m.channel)
+  if (log) logs.set(m.channel, log.filter((x) => x.id !== m.id))
+  render()
+}
+
+function onProfile(p: Profile): void {
+  if (!p?.id) return
+  profiles.set(p.id, p)
+  if (p.id === me?.id) me = p
+  ctx.players()
+}
+
+async function onFriends(kind: string, f: Friend): Promise<void> {
+  const before = new Set(friends.filter((x) => !x.accepted && x.addressee === me?.id).map((x) => x.requester))
+  const { data } = await db().from('friends').select('*')
+  friends = (data as Friend[] | null) ?? friends
+  if (kind === 'INSERT' && f?.addressee === me?.id && !before.has(f.requester)) {
+    await ensureProfile(f.requester)
+    const from = profiles.get(f.requester)
+    if (from) ctx.friendRequest(from)
+  }
+  ctx.players()
+}
+
+// ---------------------------------------------------------------- friends and status
+
+/** How long a launcher heartbeat counts. The launcher pings every 45 s. */
+const FRESH_MS = 120_000
+/** How long the game server's "is online" report counts (it reports every 30 s). */
+const LGS_FRESH_MS = 90_000
+
+/** A player's status: what they're doing, and whether they've turned on do not disturb. */
+export function statusOf(p: Profile): { activity: Activity; dnd: boolean } {
+  const now = Date.now()
+  // The game server's word wins: nobody plays La Gran Serie unseen.
+  if (p.lgs_at && now - Date.parse(p.lgs_at) < LGS_FRESH_MS) return { activity: 'lgs', dnd: p.dnd }
+  if (p.activity !== 'offline' && p.seen_at && now - Date.parse(p.seen_at) < FRESH_MS) return { activity: p.activity, dnd: p.dnd }
+  return { activity: 'offline', dnd: false }
+}
+
+export interface FriendRow { profile: Profile; activity: Activity; dnd: boolean }
+const row = (id: string): FriendRow | null => {
+  const p = profiles.get(id)
+  return p ? { profile: p, ...statusOf(p) } : null
+}
+const other = (f: Friend) => (f.requester === me?.id ? f.addressee : f.requester)
+/** Accepted friends, incoming requests, and requests you sent. */
+export function friendLists(): { friends: FriendRow[]; incoming: FriendRow[]; outgoing: FriendRow[] } {
+  if (state !== 'ready' || !me) return { friends: [], incoming: [], outgoing: [] }
+  const pick = (fs: Friend[]) => fs.map((f) => row(other(f))).filter((x): x is FriendRow => !!x)
+  return {
+    friends: pick(friends.filter((f) => f.accepted)),
+    incoming: pick(friends.filter((f) => !f.accepted && f.addressee === me!.id)),
+    outgoing: pick(friends.filter((f) => !f.accepted && f.requester === me!.id))
+  }
+}
+/** The signed-in chat profile (or null before sign-in). */
+export const myProfile = (): Profile | null => (state === 'ready' ? me : null)
+
+async function rpcOrThrow(fn: string, args: Record<string, unknown>): Promise<unknown> {
+  const { data, error } = await db().rpc(fn, args)
+  if (error) throw new Error(friendly(error.message))
+  return data
+}
+/** Send a friend request (accepts theirs if they already asked). Returns 'sent', 'accepted' or 'already'. */
+export async function addFriend(id: string): Promise<string> {
+  const r = String(await rpcOrThrow('friend_request', { p_to: id }))
+  await onFriends('', null as unknown as Friend)
+  return r
+}
+export async function acceptFriend(id: string): Promise<void> {
+  await rpcOrThrow('friend_accept', { p_from: id })
+  await onFriends('', null as unknown as Friend)
+}
+/** Decline a request, cancel yours, or unfriend. */
+export async function removeFriend(id: string): Promise<void> {
+  await rpcOrThrow('friend_remove', { p_other: id })
+  await onFriends('', null as unknown as Friend)
+}
+
+/** Tell everyone what you're doing. Called on changes and every 45 s. */
+async function ping(): Promise<void> {
+  if (state === 'off' || !me) return
+  await db().rpc('presence_ping', { p_activity: myActivity, p_dnd: myDnd }).then(() => {}, () => {})
+}
+export function setActivity(a: Activity): void {
+  if (a === myActivity) return
+  myActivity = a
+  void ping()
+}
+export const isDnd = () => myDnd
+export function setDnd(on: boolean): void {
+  myDnd = on
+  localStorage.setItem('ml.dnd', on ? '1' : '0')
+  void ping()
+  ctx?.players()
+}
+setInterval(() => {
+  void ping()
+  // Statuses go stale on their own (a launcher that closed stops pinging), and delete buttons expire.
+  ctx?.players()
+  if (ctx?.isOpen()) render()
+}, 45_000)
+// McLauncher is closing: say so right away instead of fading out after 2 minutes.
+addEventListener('beforeunload', () => {
+  const c = clients.get(idKey || 'main')
+  if (!c || !me) return
+  void c.auth.getSession().then(({ data }) => {
+    if (!data.session) return
+    void fetch(`${CONFIG.chatUrl}/rest/v1/rpc/presence_ping`, {
+      method: 'POST', keepalive: true,
+      headers: { apikey: CONFIG.chatKey, Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_activity: 'offline', p_dnd: myDnd })
+    })
+  })
+})
+
+/** Delete a message: yours in the first 5 minutes, or any channel message for admins. */
+async function deleteMsg(kind: 'channel' | 'dm', id: number): Promise<void> {
+  try {
+    await rpcOrThrow(kind === 'channel' ? 'delete_message' : 'delete_dm', { p_id: id })
+    if (kind === 'dm') dms = dms.filter((d) => d.id !== id)
+    else for (const [ch, log] of logs) logs.set(ch, log.filter((m) => m.id !== id))
+    render()
+  } catch (e) {
+    const note = document.getElementById('chat-note')
+    if (note) note.textContent = (e as Error).message
+    sfx.error()
+  }
+}
+const canDelete = (author: string | null, at: string, kind: 'channel' | 'dm') =>
+  !!me && ((kind === 'channel' && me.admin && !me.test) || (author === me.id && Date.now() - Date.parse(at) < 5 * 60_000))
 
 async function markRead(other: string): Promise<void> {
   if (!me) return
@@ -399,7 +557,7 @@ function sideHtml(): string {
     const on = view.kind === 'dm' && view.id === other.id
     const mine = last.sender === me?.id
     return `<button class="chat-conv${on ? ' on' : ''}" data-dm="${esc(other.id)}" aria-current="${on}">
-      <img class="chat-conv-head" src="${headOf(other)}" alt="" />
+      <span class="head-wrap"><img class="chat-conv-head" src="${headOf(other)}" alt="" />${statusDot(other)}</span>
       <span class="chat-conv-text"><span class="chat-conv-name">${esc(other.name)}${testTag(other)}</span>
       <span class="chat-conv-last">${mine ? esc(t('chat.you')) + ' ' : ''}${esc(last.body)}</span></span>
       ${n ? `<span class="chat-pill">${n}</span>` : ''}</button>`
@@ -427,10 +585,18 @@ function pickerHtml(): string {
   </div>`
 }
 
+/** A small coloured dot for a player's status, with the words in the tooltip. */
+export function statusDot(p: Profile): string {
+  const s = statusOf(p)
+  return `<i class="st-dot st-${s.dnd ? 'dnd' : s.activity}${s.dnd ? ` st-under-${s.activity}` : ''}" title="${esc(statusText(s))}"></i>`
+}
+export const statusText = (s: { activity: Activity; dnd: boolean }) =>
+  s.dnd ? `${t('presence.dnd')} · ${t(`presence.${s.activity}` as Key)}` : t(`presence.${s.activity}` as Key)
+
 /** The small "Test" tag after a test profile's name. */
 export const testTag = (p: { test?: boolean } | undefined) => (p?.test ? ` <span class="tag-test">${esc(t('tag.test'))}</span>` : '')
 
-function messageRows(items: { id: number; who: string; mc: string; author: string | null; body: string; at: string; game?: boolean; test?: boolean }[]): string {
+function messageRows(items: { id: number; who: string; mc: string; author: string | null; body: string; at: string; game?: boolean; test?: boolean }[], kind: 'channel' | 'dm'): string {
   const time = timeFmt()
   const day = dayFmt()
   const today = new Date().toDateString()
@@ -447,8 +613,11 @@ function messageRows(items: { id: number; who: string; mc: string; author: strin
     const cont = prev && prev.mc === m.mc && !!prev.game === !!m.game && at.getTime() - new Date(prev.at).getTime() < 5 * 60_000
     const mention = me && m.author !== me.id && new RegExp(`@${me.name}\\b`, 'i').test(m.body)
     const body = esc(m.body).replace(/@([A-Za-z0-9_]{1,16})/g, '<b class="msg-at">@$1</b>')
+    const del = canDelete(m.author, m.at, kind)
+      ? `<button class="msg-del" data-del="${m.id}" title="${esc(t('chat.delete'))}" aria-label="${esc(t('chat.delete'))}"><svg><use href="#i-trash"/></svg></button>`
+      : ''
     out += cont
-      ? `<li class="msg cont${mention ? ' mention' : ''}" data-id="${m.id}"><time class="msg-time-side">${time.format(at)}</time><p class="msg-body">${body}</p></li>`
+      ? `<li class="msg cont${mention ? ' mention' : ''}" data-id="${m.id}"><time class="msg-time-side">${time.format(at)}</time><p class="msg-body">${body}</p>${del}</li>`
       : `<li class="msg${mention ? ' mention' : ''}" data-id="${m.id}">
           <img class="msg-head" src="${headOf({ mc_uuid: m.mc, name: m.who, test: m.test })}" alt="" />
           <div class="msg-main"><p class="msg-meta">
@@ -456,7 +625,7 @@ function messageRows(items: { id: number; who: string; mc: string; author: strin
             ${testTag(m)}
             ${m.game ? `<span class="msg-tag">${esc(t('chat.inGame'))}</span>` : ''}
             <time>${time.format(at)}</time></p>
-          <p class="msg-body">${body}</p></div></li>`
+          <p class="msg-body">${body}</p></div>${del}</li>`
     prev = m
   }
   return out
@@ -477,7 +646,7 @@ function mainHtml(): string {
     placeholder = canPost ? t('chat.write', { where: c ? channelName(c) : '' }) : t('chat.err.admins')
     const log = logs.get(view.id) ?? []
     rows = (full.has(view.id) ? '' : `<li class="msg-older"><button class="btn-ghost" id="chat-older">${esc(t('chat.older'))}</button></li>`)
-      + messageRows(log.map((m) => ({ id: m.id, who: m.author_name, mc: m.author_mc, author: m.author, body: m.body, at: m.created_at, game: m.source === 'game', test: m.author_mc.startsWith('test:') })))
+      + messageRows(log.map((m) => ({ id: m.id, who: m.author_name, mc: m.author_mc, author: m.author, body: m.body, at: m.created_at, game: m.source === 'game', test: m.author_mc.startsWith('test:') })), 'channel')
     if (!log.length) rows = `<li class="chat-empty">${esc(t('chat.emptyChannel'))}</li>`
   } else {
     const other = profiles.get(view.id)
@@ -488,7 +657,7 @@ function mainHtml(): string {
     rows = messageRows(list.map((d) => {
       const p = profiles.get(d.sender)
       return { id: d.id, who: p?.name ?? '?', mc: p?.mc_uuid ?? '', author: d.sender, body: d.body, at: d.created_at, test: p?.test }
-    }))
+    }), 'dm')
     if (!list.length) rows = `<li class="chat-empty">${esc(t('chat.emptyDm', { name: other?.name ?? '' }))}</li>`
     const lastMine = [...list].reverse().find((d) => d.sender === me?.id)
     if (lastMine?.read_at && list[list.length - 1] === lastMine) rows += `<li class="msg-seen">${esc(t('chat.seen'))}</li>`
@@ -560,6 +729,16 @@ function wire(): void {
     again.focus()
     again.setSelectionRange(pos, pos)
   }
+  // Delete takes two clicks: the first one turns the bin red and asks.
+  document.querySelectorAll<HTMLButtonElement>('#chat-log [data-del]').forEach((b) => (b.onclick = () => {
+    if (!b.classList.contains('armed')) {
+      document.querySelectorAll('#chat-log .msg-del.armed').forEach((x) => x.classList.remove('armed'))
+      b.classList.add('armed')
+      b.title = t('chat.deleteSure')
+      return
+    }
+    void deleteMsg(view.kind, Number(b.dataset.del))
+  }))
   const older = document.getElementById('chat-older')
   if (older && view.kind === 'channel') {
     const id = view.id

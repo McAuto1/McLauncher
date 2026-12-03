@@ -25,11 +25,14 @@
     <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.6 3.8a.6.6 0 0 1-1-.5V16A2.5 2.5 0 0 1 4 13.5v-8Z"/><path d="M8.5 8.5h7M8.5 11.5h4.5"/></symbol>
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12 20 4l-5 16-3.2-6.8L4 12Z"/><path d="m11.8 13.2 3.6-3.6"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V5.2c0-.7.5-1.2 1.2-1.2h2.6c.7 0 1.2.5 1.2 1.2V7M6.5 7l.8 11.6c.1 1 .9 1.9 2 1.9h5.4c1.1 0 1.9-.9 2-1.9L17.5 7M10 11v5.5M14 11v5.5"/></symbol>
+    <symbol id="i-user-plus" viewBox="0 0 24 24"><circle cx="9.5" cy="8" r="3.5"/><path d="M3 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5M18.5 8v6M15.5 11h6"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10Z"/></symbol>
   </svg>
 
   <div class="app" id="app">
     <header class="titlebar">
-      <span class="titlebar-name">McLauncher</span>
+      <span class="titlebar-name">McLauncher <span class="titlebar-ver" id="app-version"></span></span>
       <div class="window-buttons">
         <button id="btn-min" data-i18n-label="win.min"><svg><use href="#i-min"/></svg></button>
         <button id="btn-max" data-i18n-label="win.max"><svg><use href="#i-max"/></svg></button>
@@ -56,7 +59,7 @@
         <button role="tab" data-page="home" aria-selected="true" data-i18n="tab.home"></button>
         <button role="tab" data-page="advent" aria-selected="false" data-i18n="tab.advent"></button>
         <button role="tab" data-page="wardrobe" aria-selected="false" data-i18n="tab.wardrobe"></button>
-        <button role="tab" data-page="friends" aria-selected="false" data-i18n="tab.friends"></button>
+        <button role="tab" data-page="friends" aria-selected="false"><span data-i18n="tab.friends"></span><span class="tab-count" id="friends-count" hidden></span></button>
         <button role="tab" data-page="mods" aria-selected="false" data-i18n="tab.mods"></button>
         <button role="tab" data-page="log" aria-selected="false" data-i18n="tab.log"></button>
       </div>
@@ -108,7 +111,16 @@
 
         <section class="page page-panel" id="page-friends" role="tabpanel" hidden>
           <div class="panel glass friends-panel">
-            <header class="panel-head"><h2 class="title" data-i18n="friends.title"></h2><p class="muted" id="friends-sub"></p></header>
+            <header class="panel-head friends-head">
+              <div><h2 class="title" data-i18n="friends.title"></h2><p class="muted" id="friends-sub"></p></div>
+              <form class="friend-add" id="friend-add" autocomplete="off">
+                <input class="input" id="friend-q" data-i18n-placeholder="friends.addPlaceholder" maxlength="16" />
+                <button class="btn-primary" type="submit"><svg><use href="#i-user-plus"/></svg><span data-i18n="friends.add"></span></button>
+                <div class="friend-suggest glass" id="friend-suggest" hidden></div>
+              </form>
+            </header>
+            <p class="small friend-note" id="friend-note" role="status"></p>
+            <section class="friend-requests" id="friend-requests" hidden></section>
             <div class="card-grid" id="friend-list"></div>
           </div>
         </section>
@@ -126,10 +138,6 @@
             <p class="prose" data-i18n="mods.body"></p>
             <ul class="mod-list" id="mod-list"></ul>
             <div class="mods-foot">
-              <div class="rules">
-                <h3 class="title-sm" data-i18n="mods.rulesTitle"></h3>
-                <ul class="tips"><li data-i18n="mods.rule1"></li><li data-i18n="mods.rule2"></li><li data-i18n="mods.rule3"></li></ul>
-              </div>
               <div class="verify">
                 <button class="btn-ghost" id="btn-verify"><svg><use href="#i-check"/></svg><span data-i18n="mods.check"></span></button>
                 <p class="small" id="verify-note" role="status"></p>
@@ -155,7 +163,7 @@
 
       <footer class="playbar">
         <div class="profile" id="profile" role="button" tabindex="0" data-i18n-label="profile.open">
-          <img class="profile-head" id="profile-head" alt="" hidden />
+          <span class="head-wrap"><img class="profile-head" id="profile-head" alt="" hidden /><i class="st-dot" id="profile-dot" hidden></i></span>
           <div class="profile-text">
             <span class="profile-name" id="profile-name"></span>
             <button class="link" id="btn-switch" data-i18n="account.switch"></button>
@@ -262,6 +270,7 @@
 
   <div class="profile-pop" id="profile-pop" hidden>
     <div id="profile-pop-card"></div>
+    <label class="pop-dnd"><input type="checkbox" id="pop-dnd" /><svg><use href="#i-moon"/></svg><span><b data-i18n="presence.dndToggle"></b><small data-i18n="presence.dndHint"></small></span></label>
     <div class="pop-switch" id="profile-pop-switch" hidden></div>
     <button class="btn-ghost" id="btn-pop-wardrobe" data-i18n="card.edit"></button>
   </div>

@@ -14,7 +14,7 @@ const WIN_AT = 50
 /** A random item the case could drop, using the case's odds (for filler tiles). */
 export function rollLocal(caseId: string): CatalogItem | undefined {
   const c = caseById(caseId)
-  const items = cos.catalog?.items.filter((i) => i.enabled !== false) ?? []
+  const items = cos.catalog?.items.filter((i) => i.enabled !== false && !i.secret) ?? []
   if (!c || !items.length) return undefined
   const odds = Object.entries(c.odds).filter(([r, w]) => w > 0 && items.some((i) => i.rarity === r)) as Array<[Rarity, number]>
   let x = Math.random() * odds.reduce((s, [, w]) => s + w, 0)

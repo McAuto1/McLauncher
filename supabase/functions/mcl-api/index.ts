@@ -26,7 +26,7 @@ const exact = (s: string) => s.replace(/[\\%_]/g, (m) => "\\" + m);
 
 // ------------------------------------------------------------------ catalog and season (cached a few minutes)
 
-interface Item { id: string; type: string; rarity: string; enabled?: boolean }
+interface Item { id: string; type: string; rarity: string; enabled?: boolean; secret?: string }
 interface CaseType { id: string; when: string; odds: Record<string, number> }
 interface Catalog { rarities: { id: string }[]; cases: CaseType[]; specialDays?: string[]; items: Item[] }
 let catalogCache: { at: number; data: Catalog; text: string } | null = null;
@@ -78,7 +78,7 @@ function caseForDoor(cat: Catalog, date: string): CaseType {
 /** Pick a rarity by the case's odds, then an item of that rarity, preferring ones the player doesn't own. */
 function roll(cat: Catalog, type: CaseType, owned: Set<string>): { item: Item; duplicate: boolean } {
   const pool = (rarity: string, exclude: Set<string>) =>
-    cat.items.filter((i) => i.enabled !== false && i.rarity === rarity && !exclude.has(i.id));
+    cat.items.filter((i) => i.enabled !== false && !i.secret && i.rarity === rarity && !exclude.has(i.id));
   const none = new Set<string>();
   const rs = Object.entries(type.odds).filter(([r, w]) => w > 0 && pool(r, none).length);
   const total = rs.reduce((n, [, w]) => n + w, 0);
@@ -314,6 +314,18 @@ async function give(body: Record<string, unknown>) {
   return { player: p.name, item };
 }
 
+/** A secret found in McLauncher: gives the item that belongs to it, once. */
+async function secret(s: Session, body: Record<string, unknown>) {
+  const id = String(body.id ?? "");
+  if (!/^[a-z]{1,20}$/.test(id)) throw new ApiError(400, "Unknown secret");
+  const item = (await catalog()).data.items.find((i) => i.secret === id && i.enabled !== false);
+  if (!item) throw new ApiError(404, "Unknown secret");
+  const p = await player(s.uuid, s.name);
+  if (p.owned[item.id]) return { item: item.id, fresh: false };
+  await db.from("players").update({ owned: { ...p.owned, [item.id]: now() } }).eq("uuid", s.uuid);
+  return { item: item.id, fresh: true };
+}
+
 /** McLauncher caught this player changing the game's files. Pause the account until an admin looks at it. */
 async function report(s: Session, body: Record<string, unknown>) {
   const reason = String(body.reason ?? "").replace(/[\p{Cc}]/gu, " ").trim();
@@ -358,6 +370,7 @@ Deno.serve(async (req) => {
       case "GET /api/me": return json(await me(await session(req)));
       case "POST /api/ticket": return json(await ticket(await session(req), await readBody(req), req.headers.get("x-mcl-version") ?? ""));
       case "POST /api/open": return json(await open(await session(req), await readBody(req)));
+      case "POST /api/secret": return json(await secret(await session(req), await readBody(req)));
       case "POST /api/equip": return json(await equip(await session(req), await readBody(req)));
       case "POST /api/report": return json(await report(await session(req), await readBody(req)));
       case "POST /api/admin/grant": await adminSession(req); return json(await grant(await readBody(req)));

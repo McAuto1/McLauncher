@@ -1,7 +1,7 @@
 import { LOGO_SIZE, logoPixels } from '../shared/logoPixels'
 import { pointer, svg } from './util'
 import { sfx } from './sfx'
-import { clickShoe, explodeLogo } from './eggs'
+import { clickShoe, explodeLogo } from './secrets'
 
 const EYES = [
   { x: 7, y: 14 },

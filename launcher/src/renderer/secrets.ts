@@ -6,11 +6,13 @@ import { sfx } from './sfx'
 import { $, esc, reducedMotion } from './util'
 
 /**
- * Easter eggs. Arech is in on it.
+ * Secrets. Arech is in on it. Each one gives a reward the first time (the server keeps track):
  *  - Arech Shoe: click the creeper logo. It fuses, blows up, and a shoe with a Santa hat is left behind.
- *  - Arech Driller: type "drip" anywhere. A polaroid slides in and the snow turns into cash.
- *  - Arech Moon: click the moon five times.
- *  - Lumen Math: click the star on top of the tree three times.
+ *    Reward: the Arech Shoe cape.
+ *  - Arech Moon: click the moon. Reward: the Arech Moon cape.
+ *  - Lumen Math: press the Game log tab three times in a row. Reward: the Lumen Math cape.
+ *  - Arech Driller: click the last light on the string (the red one). A polaroid slides in and the snow
+ *    turns into cash. Reward: the Arech Driller player card.
  */
 export const SECRETS = [
   { id: 'shoe', name: 'Arech Shoe' },
@@ -27,6 +29,14 @@ const foundSet = (): Set<string> => {
 
 let toast: (text: string) => void = () => {}
 let setCash: (on: boolean) => void = () => {}
+let claim: (id: string) => Promise<{ item: string; fresh: boolean } | null> = async () => null
+let itemName: (id: string) => string = (id) => id
+/** Dev tools only show a secret: no reward, not counted. */
+let previewing = false
+export function previewSecret(show: () => void): void {
+  previewing = true
+  try { show() } finally { setTimeout(() => (previewing = false), 4000) }
+}
 
 export function renderSecretCount(): void {
   const el = document.getElementById('secrets-count')
@@ -34,12 +44,18 @@ export function renderSecretCount(): void {
 }
 
 function found(id: SecretId): void {
+  if (previewing) return
   const s = foundSet()
-  if (s.has(id)) return
+  const first = !s.has(id)
   s.add(id)
   localStorage.setItem(KEY, JSON.stringify([...s]))
-  toast(t('secret.found', { name: SECRETS.find((x) => x.id === id)!.name }))
   renderSecretCount()
+  const name = SECRETS.find((x) => x.id === id)!.name
+  // The reward comes from the server, once per account (even if this PC forgot the secret).
+  void claim(id).then((r) => {
+    if (r?.fresh) toast(t('secret.reward', { name, item: itemName(r.item) }))
+    else if (first) toast(t('secret.found', { name }))
+  }, () => { if (first) toast(t('secret.found', { name })) })
 }
 
 // ---------- Arech Shoe ----------
@@ -96,7 +112,6 @@ export function showDriller(): void {
   document.body.appendChild(card)
   sfx.kaching()
   setCash(true)
-  found('driller')
   clearTimeout(drillerTimer)
   drillerTimer = window.setTimeout(() => {
     card.classList.add('leaving')
@@ -120,7 +135,6 @@ export function showMoon(): void {
   moon.style.setProperty('--face', `url("${faceUrl}")`)
   moon.classList.add('arech')
   sfx.reveal(2)
-  found('moon')
   clearTimeout(moonTimer)
   moonTimer = window.setTimeout(() => moon.classList.remove('arech'), 12000)
 }
@@ -134,7 +148,6 @@ export function showLumen(): void {
   el.innerHTML = `<p class="lumen-eq">e<sup>iπ</sup> + 1 = 0</p><p class="lumen-by">${esc('Lumen Math')}</p>`
   $('view').appendChild(el)
   sfx.success()
-  found('lumen')
   setTimeout(() => el.classList.add('leaving'), 7000)
   setTimeout(() => el.remove(), 7800)
 }
@@ -147,40 +160,45 @@ const inside = (el: Element | null, x: number, y: number) => {
   return r.width > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
 }
 
-export function initEggs(opts: { toast: (text: string) => void; setCash: (on: boolean) => void }): void {
+/** The Game log tab was pressed. Three presses in a row (nothing else in between) is Lumen Math. */
+let logPresses: number[] = []
+export function tabPressed(page: string): void {
+  const now = Date.now()
+  if (page !== 'log') {
+    logPresses = []
+    return
+  }
+  logPresses = [...logPresses.filter((x) => now - x < 4000), now]
+  if (logPresses.length >= 3) {
+    logPresses = []
+    showLumen()
+    found('lumen')
+  }
+}
+
+export function initSecrets(opts: {
+  toast: (text: string) => void
+  setCash: (on: boolean) => void
+  claim: (id: string) => Promise<{ item: string; fresh: boolean } | null>
+  itemName: (id: string) => string
+}): void {
   toast = opts.toast
   setCash = (on) => opts.setCash(on && !reducedMotion())
+  claim = opts.claim
+  itemName = opts.itemName
   renderSecretCount()
 
-  let typed = ''
-  addEventListener('keydown', (e) => {
-    const tag = (e.target as HTMLElement).tagName
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || e.key.length !== 1) return
-    typed = (typed + e.key.toLowerCase()).slice(-5)
-    if (typed.endsWith('drip')) showDriller()
-  })
-
-  // Moon and star sit behind the home page, so check where the click landed.
-  let moonClicks: number[] = []
-  let starClicks: number[] = []
+  // The moon and the last light sit behind the home page, so check where the click landed.
   document.addEventListener('pointerdown', (e) => {
     if ($('view').dataset.page !== 'home') return
     if ((e.target as Element).closest('button, .glass, .hero-copy, .skin-canvas, .friend')) return
-    const now = Date.now()
     if (inside(document.querySelector('.moon'), e.clientX, e.clientY)) {
-      moonClicks = [...moonClicks.filter((x) => now - x < 4000), now]
-      sfx.click()
-      if (moonClicks.length >= 5) {
-        moonClicks = []
-        showMoon()
-      }
-    } else if (inside(document.querySelector('.tree .star'), e.clientX, e.clientY)) {
-      starClicks = [...starClicks.filter((x) => now - x < 3000), now]
-      sfx.door()
-      if (starClicks.length >= 3) {
-        starClicks = []
-        showLumen()
-      }
+      if (document.querySelector('.moon.arech')) return
+      showMoon()
+      found('moon')
+    } else if (inside(document.querySelector('.bulb-last'), e.clientX, e.clientY)) {
+      showDriller()
+      found('driller')
     }
   })
 }

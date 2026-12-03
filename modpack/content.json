@@ -5,6 +5,12 @@
     "Welcome to La Gran Serie.",
     "Press Play once a day: McLauncher checks your mods every time."
   ],
+  "splashes": [
+    "Un Fortin",
+    "Dewsilirincis",
+    "Un tal dia Arech caminaba\nCon espada larga y panza cuadrada...",
+    "Click = mando 20-30€"
+  ],
   "secretSanta": {
     "drawDate": "Dec 10",
     "note": "Names are drawn on Dec 10. Gifts go under the spawn tree by Dec 24."
