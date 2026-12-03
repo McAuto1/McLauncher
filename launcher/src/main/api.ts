@@ -3,9 +3,9 @@ import type { Me, OpenResult, PublicPlayer } from '../shared/config'
 import { session } from './auth'
 
 /**
- * Talks to the McLauncherGuard plugin's web API (advent cases, items, friends' cards, join tickets).
+ * Talks to McLauncher's web API on Supabase (advent cases, items, friends' cards, join tickets).
  * Sign-in works like joining a Minecraft server: we tell Mojang we're "joining" a one-time code,
- * then the plugin asks Mojang to confirm. No password or token ever reaches the plugin.
+ * then the API asks Mojang to confirm. No password or token ever reaches it.
  */
 
 interface Token { value: string; uuid: string; name: string; admin: boolean; until: number }
@@ -24,7 +24,7 @@ async function raw<T>(method: 'GET' | 'POST', path: string, body?: unknown, auth
       headers: {
         'User-Agent': 'McLauncher',
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(auth ? { Authorization: `Bearer ${auth}` } : {})
+        ...(auth ? { 'x-mcl-session': auth } : {})
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(12000)
@@ -61,7 +61,7 @@ async function ensureToken(): Promise<Token> {
   return token
 }
 
-/** Signed-in call. Signs in again once if the plugin forgot us (restart, expiry). */
+/** Signed-in call. Signs in again once if the API forgot us (expiry). */
 async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   const t = await ensureToken()
   try {

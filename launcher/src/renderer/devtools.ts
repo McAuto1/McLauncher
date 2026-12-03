@@ -2,25 +2,49 @@ import { SLOTS, type Me, type PublicPlayer, type Rarity, type Slot, type UiConfi
 import { cos, itemById, L, rarityIndex } from './cosmetics'
 import { $, esc } from './util'
 
-// ---------- test profile and test friends (this PC only, never sent to the server) ----------
+// ---------- test profiles and test friends ----------
+// Test profiles are saved on this PC (looks and doors) and are real chat accounts with a Test tag.
+// Test friends are only drawings for the Friends tab and the tree.
 
 type Look = Partial<Record<Slot, string>>
-export interface FakeProfile { name: string; equipped: Look; doors: Record<string, string> }
+export interface FakeProfile { name: string; equipped: Look; doors: Record<string, string>; created: number }
 export interface FakeFriend { name: string; online: boolean; equipped: Look; lastSeen: number }
 
-const PKEY = 'ml.devProfile'
+const PSKEY = 'ml.devProfiles'
+const AKEY = 'ml.devActive'
 const FKEY = 'ml.devFriends'
 const read = <T>(key: string, fallback: T): T => {
   try { return JSON.parse(localStorage.getItem(key) ?? 'null') ?? fallback } catch { return fallback }
 }
+const loadProfiles = (): FakeProfile[] => {
+  const list = read<FakeProfile[]>(PSKEY, [])
+  // Before several profiles: one saved under ml.devProfile.
+  const old = read<FakeProfile | null>('ml.devProfile', null)
+  if (old && !list.some((p) => p.name.toLowerCase() === old.name.toLowerCase())) list.push({ ...old, created: Date.now() })
+  localStorage.removeItem('ml.devProfile')
+  return list
+}
 export const fake = {
-  profile: read<FakeProfile | null>(PKEY, null),
-  friends: read<FakeFriend[]>(FKEY, [])
+  profiles: loadProfiles(),
+  active: read<string | null>(AKEY, null),
+  friends: read<FakeFriend[]>(FKEY, []),
+  /** The test profile in use, or null when playing as the real account. */
+  get profile(): FakeProfile | null {
+    return this.profiles.find((p) => p.name === this.active) ?? null
+  }
 }
 export function saveFake(): void {
-  if (fake.profile) localStorage.setItem(PKEY, JSON.stringify(fake.profile))
-  else localStorage.removeItem(PKEY)
+  localStorage.setItem(PSKEY, JSON.stringify(fake.profiles))
+  if (fake.profile) localStorage.setItem(AKEY, JSON.stringify(fake.active))
+  else localStorage.removeItem(AKEY)
   localStorage.setItem(FKEY, JSON.stringify(fake.friends))
+}
+saveFake()
+
+/** Looks for a test profile, in the same shape the server sends for players. */
+export function testPlayer(p: FakeProfile): PublicPlayer & { test: true } {
+  const ids = Object.values(p.equipped).filter((x): x is string => !!x)
+  return { uuid: p.name, name: p.name, equipped: { ...p.equipped }, items: enabledItems().length, best: bestOf(ids), online: false, lastSeen: 0, test: true }
 }
 
 const enabledItems = () => cos.catalog?.items.filter((i) => i.enabled !== false) ?? []
@@ -43,16 +67,20 @@ export function fakeMe(today: string): Me {
   return { uuid: p.name, name: p.name, admin: false, today, owned, doors: { ...p.doors }, bonus: {}, equipped: { ...p.equipped } }
 }
 
+function bestOf(ids: string[]): Rarity | undefined {
+  let best: Rarity | undefined
+  for (const id of ids) {
+    const it = itemById(id)
+    if (it && (!best || rarityIndex(it.rarity) > rarityIndex(best))) best = it.rarity
+  }
+  return best
+}
+
 /** Test friends in the same shape the server sends. */
-export function fakePlayers(): PublicPlayer[] {
+export function fakePlayers(): Array<PublicPlayer & { test: true }> {
   return fake.friends.map((f) => {
     const ids = Object.values(f.equipped).filter((x): x is string => !!x)
-    let best: Rarity | undefined
-    for (const id of ids) {
-      const it = itemById(id)
-      if (it && (!best || rarityIndex(it.rarity) > rarityIndex(best))) best = it.rarity
-    }
-    return { uuid: f.name, name: f.name, equipped: { ...f.equipped }, items: ids.length, best, online: f.online, lastSeen: f.lastSeen }
+    return { uuid: f.name, name: f.name, equipped: { ...f.equipped }, items: ids.length, best: bestOf(ids), online: f.online, lastSeen: f.lastSeen, test: true }
   })
 }
 
@@ -66,6 +94,11 @@ function newFriend(name?: string, online = Math.random() < 0.5): FakeFriend {
   return { name: name || freeName(), online, equipped: randomLook(), lastSeen: Math.round(Date.now() / 1000 - Math.random() * 3 * 86400) }
 }
 const validName = (n: string) => /^[A-Za-z0-9_]{1,16}$/.test(n)
+const PROFILE_NAMES = ['TestElf', 'TestReindeer', 'TestSnowman', 'TestPenguin', 'TestCookie', 'TestStar']
+function freeProfileName(): string {
+  const taken = new Set(fake.profiles.map((p) => p.name.toLowerCase()))
+  return PROFILE_NAMES.find((n) => !taken.has(n.toLowerCase())) ?? `Tester${fake.profiles.length + 1}`
+}
 
 /**
  * Dev tools, only for YesDrip. Toggle scene pieces and tabs, give cases and items, preview openings,
@@ -142,6 +175,10 @@ export interface DevCtx {
   close: () => void
   /** The test profile or test friends changed: redraw everything that shows them. */
   fakeChanged: () => void
+  /** Make a test profile a chat account (others can see and message it). */
+  createTest: (name: string) => Promise<void>
+  /** Remove a test profile from the chat. */
+  deleteTest: (name: string) => Promise<void>
   /** Accounts paused for tampering (admins only). */
   paused: () => Promise<Array<{ name: string; reason: string; at: number }>>
   unpause: (player: string) => Promise<string>
@@ -186,13 +223,21 @@ export function renderDev(ctx: DevCtx): void {
       <div id="dev-paused"><p class="muted small">Loading…</p></div>
     </section>
     <section class="set-group">
-      <h3 class="title-sm">Test profile</h3>
+      <h3 class="title-sm">Test profiles</h3>
+      <p class="muted small">Made-up players you can switch to. Each one is a real chat account with a <span class="tag-test">Test</span> tag: it posts, sends and gets private messages, and shows up for everyone in Friends. Looks and doors are saved on this PC, every item is unlocked, and Play is off while you use one.</p>
       ${fake.profile
-        ? `<p class="muted small">Playing as <b>${esc(fake.profile.name)}</b>, with every item unlocked. Equip anything in the Wardrobe and open any door. Nothing is sent to the server, and Play is off until you stop.</p>
-           <div class="row gap wrap"><button class="btn-ghost" id="dev-fake-look">Random look</button><button class="btn-ghost" id="dev-fake-doors">Close all doors</button><button class="btn-primary" id="dev-fake-stop">Stop test profile</button></div>`
-        : `<p class="muted small">Try capes, hats and cards on a made-up player, without touching your real items.</p>
-           <label class="field"><span>Name</span><input class="input" id="dev-fake-name" value="TestPlayer" maxlength="16" spellcheck="false"></label>
-           <div class="row gap"><button class="btn-primary" id="dev-fake-start">Start test profile</button></div>`}
+        ? `<p class="small">Using <b>${esc(fake.profile.name)}</b> <span class="tag-test">Test</span></p>
+           <div class="row gap wrap"><button class="btn-ghost" id="dev-fake-look">Random look</button><button class="btn-ghost" id="dev-fake-doors">Close all doors</button><button class="btn-primary" id="dev-fake-stop">Back to ${esc(ctx.me())}</button></div>`
+        : ''}
+      ${fake.profiles.length ? `<ul class="dev-friends">${fake.profiles.map((p) => `<li>
+        <span class="dev-friend-name">${esc(p.name)} <span class="tag-test">Test</span></span>
+        ${p.name === fake.active ? '<span class="muted small">In use</span>' : `<button class="btn-ghost sm" data-puse="${esc(p.name)}">Use</button>`}
+        <button class="icon-btn sm" data-pdel="${esc(p.name)}" aria-label="Delete ${esc(p.name)}"><svg><use href="#i-x"/></svg></button>
+      </li>`).join('')}</ul>` : ''}
+      <div class="dev-row">
+        <label class="field"><span>New test profile</span><input class="input" id="dev-fake-name" placeholder="${esc(freeProfileName())}" maxlength="16" spellcheck="false"></label>
+      </div>
+      <div class="row gap wrap"><button class="btn-primary" id="dev-fake-start">Create and use</button><button class="btn-ghost" id="dev-fake-add">Create</button></div>
     </section>
     <section class="set-group">
       <h3 class="title-sm">Test friends</h3>
@@ -297,16 +342,47 @@ export function renderDev(ctx: DevCtx): void {
     const el = document.getElementById(id) as HTMLButtonElement | null
     if (el) el.onclick = fn
   }
-  on('dev-fake-start', () => {
-    const name = $<HTMLInputElement>('dev-fake-name').value.trim() || 'TestPlayer'
+  const create = async (btn: HTMLButtonElement, use: boolean) => {
+    const name = $<HTMLInputElement>('dev-fake-name').value.trim() || freeProfileName()
     if (!validName(name)) return ctx.toast('Names use letters, numbers and _ (up to 16).')
-    fake.profile = { name, equipped: randomLook(), doors: {} }
+    if (name.toLowerCase() === ctx.me().toLowerCase()) return ctx.toast('Pick a name that isn’t your real one.')
+    if (fake.profiles.some((p) => p.name.toLowerCase() === name.toLowerCase())) return ctx.toast(`${name} is already there.`)
+    btn.disabled = true
+    try {
+      await ctx.createTest(name)
+    } catch (e) {
+      btn.disabled = false
+      return ctx.toast(`Couldn’t add ${name} to the chat: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    fake.profiles.push({ name, equipped: randomLook(), doors: {}, created: Date.now() })
+    if (use) fake.active = name
     changed()
-  })
+    ctx.toast(use ? `You are now ${name}.` : `${name} is ready.`)
+  }
+  on('dev-fake-start', () => void create($<HTMLButtonElement>('dev-fake-start'), true))
+  on('dev-fake-add', () => void create($<HTMLButtonElement>('dev-fake-add'), false))
   on('dev-fake-stop', () => {
-    fake.profile = null
+    fake.active = null
     changed()
   })
+  host.querySelectorAll<HTMLButtonElement>('[data-puse]').forEach((b) => (b.onclick = () => {
+    fake.active = b.dataset.puse!
+    changed()
+  }))
+  host.querySelectorAll<HTMLButtonElement>('[data-pdel]').forEach((b) => (b.onclick = async () => {
+    const name = b.dataset.pdel!
+    if (!confirm(`Delete ${name}? Their private messages are deleted too. This can’t be undone.`)) return
+    b.disabled = true
+    try {
+      await ctx.deleteTest(name)
+    } catch (e) {
+      b.disabled = false
+      return ctx.toast(`Couldn’t delete ${name}: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    fake.profiles = fake.profiles.filter((p) => p.name !== name)
+    if (fake.active === name) fake.active = null
+    changed()
+  }))
   on('dev-fake-look', () => {
     if (fake.profile) fake.profile.equipped = randomLook()
     changed()

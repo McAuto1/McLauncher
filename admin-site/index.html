@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>McLauncher admin</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://mc-heads.net data:; connect-src https://clyucqcuhfajuomuefoh.supabase.co; form-action 'none'; base-uri 'none'; frame-ancestors 'none'">
+<style>
+  :root {
+    --night: #0a1328; --panel: #111d3a; --panel-2: #172648; --line: #24375f; --text: #eef3ff; --text-2: #b8c6e3; --text-3: #7f92b8;
+    --lantern: #ffc45c; --holly: #e0524f; --pine: #5fbf6a;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: radial-gradient(1200px 600px at 20% -10%, #1b2f5c 0%, transparent 60%), var(--night); color: var(--text); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: none; }
+  :focus-visible { outline: 2px solid var(--lantern); outline-offset: 2px; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
+  .muted { color: var(--text-3); }
+  .btn { padding: 8px 14px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); font-weight: 600; }
+  .btn:hover { border-color: #3a5288; }
+  .btn.gold { background: var(--lantern); color: #2a1a00; border-color: transparent; }
+  .btn.sm { padding: 4px 10px; font-size: 13px; }
+  .btn:disabled { opacity: 0.5; cursor: default; }
+  .input { width: 100%; padding: 10px 12px; border-radius: 8px; background: #0c1630; border: 1px solid var(--line); }
+
+  /* sign-in */
+  .login { max-width: 360px; margin: 14vh auto 0; padding: 28px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 30px 60px -30px #000; }
+  .login h1 { margin-bottom: 4px; }
+  .login label { display: grid; gap: 6px; margin-top: 16px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+  .login .btn { width: 100%; margin-top: 20px; padding: 10px; }
+  .err { min-height: 22px; margin: 12px 0 0; color: #ff8f8a; font-size: 14px; }
+
+  /* list */
+  header.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+  .tools { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+  .tools .input { flex: 1 1 220px; width: auto; }
+  .add { display: flex; gap: 8px; flex: 1 1 300px; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { font-size: 12px; color: var(--text-3); font-weight: 700; background: #0e1932; }
+  tr:last-child td { border-bottom: 0; }
+  .who { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+  .who img { width: 28px; height: 28px; border-radius: 6px; image-rendering: pixelated; }
+  .tag { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 800; line-height: 18px; }
+  .tag.test { background: rgb(255 196 92 / 0.16); color: var(--lantern); }
+  .tag.admin { background: rgb(95 191 106 / 0.18); color: #8fe09a; }
+  .tag.bad { background: rgb(224 82 79 / 0.18); color: #ff9c99; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .switch { position: relative; width: 40px; height: 22px; border-radius: 11px; background: #2a3a60; transition: background .15s; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #c9d5ef; transition: transform .15s; }
+  .switch[aria-checked="true"] { background: var(--pine); }
+  .switch[aria-checked="true"]::after { transform: translateX(18px); background: #fff; }
+  .switch:disabled { opacity: .4; cursor: default; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 10px 16px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); box-shadow: 0 10px 30px -10px #000; }
+  @media (max-width: 720px) { th:nth-child(3), td:nth-child(3), th:nth-child(4), td:nth-child(4) { display: none; } }
+</style>
+</head>
+<body>
+<main class="wrap" id="app"></main>
+<div class="toast" id="toast" role="status" hidden></div>
+<script>
+  // McLauncher admin website. Signs in against Supabase (site_login) and calls site_* functions.
+  // The publishable key is public on purpose: the functions check the session token themselves.
+  const URL_ = 'https://clyucqcuhfajuomuefoh.supabase.co/rest/v1/rpc/'
+  const KEY = 'sb_publishable_AwIJjLilUMJRtfxJVS5a5Q_f5Lt78_H'
+  const app = document.getElementById('app')
+  let token = sessionStorage.getItem('mcl.admin') || ''
+  let people = []
+  let query = ''
+
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+  const ago = (sec) => {
+    if (!sec) return 'Never'
+    const m = Math.round((Date.now() / 1000 - sec) / 60)
+    if (m < 2) return 'Just now'
+    if (m < 60) return `${m} min ago`
+    if (m < 48 * 60) return `${Math.round(m / 60)} h ago`
+    return `${Math.round(m / 1440)} days ago`
+  }
+  function toast(text) {
+    const t = document.getElementById('toast')
+    t.textContent = text
+    t.hidden = false
+    clearTimeout(toast.timer)
+    toast.timer = setTimeout(() => (t.hidden = true), 3200)
+  }
+
+  async function rpc(fn, args) {
+    const res = await fetch(URL_ + fn, {
+      method: 'POST',
+      headers: { apikey: KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args)
+    })
+    const data = await res.json().catch(() => null)
+    if (!res.ok) {
+      const msg = data?.message || `Error ${res.status}`
+      if (/Signed out/.test(msg)) { token = ''; sessionStorage.removeItem('mcl.admin'); renderLogin(msg) }
+      throw new Error(msg)
+    }
+    return data
+  }
+
+  function renderLogin(error = '') {
+    app.innerHTML = `<form class="login" id="login">
+      <h1>McLauncher admin</h1>
+      <p class="muted">La Gran Serie</p>
+      <label>Name<input class="input" id="u" autocomplete="username" required></label>
+      <label>Password<input class="input" id="p" type="password" autocomplete="current-password" required></label>
+      <button class="btn gold" id="go">Sign in</button>
+      <p class="err" role="alert">${esc(error)}</p>
+    </form>`
+    document.getElementById('u').focus()
+    document.getElementById('login').onsubmit = async (e) => {
+      e.preventDefault()
+      const btn = document.getElementById('go')
+      btn.disabled = true
+      try {
+        const t = await rpc('site_login', { p_user: document.getElementById('u').value.trim(), p_pass: document.getElementById('p').value })
+        if (!t) return renderLogin('Wrong name or password')
+        token = t
+        sessionStorage.setItem('mcl.admin', token)
+        await load()
+      } catch (err) {
+        renderLogin(err.message)
+      }
+    }
+  }
+
+  async function load() {
+    people = await rpc('site_players', { p_token: token })
+    renderList()
+  }
+
+  function row(p) {
+    const muted = p.mutedUntil && Date.parse(p.mutedUntil) > Date.now()
+    return `<tr>
+      <td><span class="who"><img src="https://mc-heads.net/avatar/${encodeURIComponent(p.test ? p.name : p.uuid || p.name)}/28" alt="">
+        ${esc(p.name)} ${p.test ? '<span class="tag test">Test</span>' : ''} ${p.admin ? '<span class="tag admin">Admin</span>' : ''}
+        ${p.paused ? `<span class="tag bad" title="${esc(p.paused)}">Paused</span>` : ''} ${muted ? '<span class="tag bad">Muted</span>' : ''}</span></td>
+      <td><button class="switch" role="switch" aria-checked="${!!p.admin}" aria-label="Admin: ${esc(p.name)}" data-admin="${esc(p.name)}" ${p.test ? 'disabled title="Test profiles can’t be admins"' : ''}></button></td>
+      <td class="muted">${p.items} items</td>
+      <td class="muted">${ago(p.lastSeen)}</td>
+      <td><div class="actions">
+        ${p.chatId ? (muted
+          ? `<button class="btn sm" data-mute="${p.chatId}" data-min="0">Unmute</button>`
+          : `<button class="btn sm" data-mute="${p.chatId}" data-min="60">Mute 1 h</button><button class="btn sm" data-mute="${p.chatId}" data-min="1440">Mute 1 day</button>`) : ''}
+        ${p.paused ? `<button class="btn sm" data-unpause="${esc(p.uuid)}">Unpause</button>` : ''}
+      </div></td>
+    </tr>`
+  }
+
+  function renderList() {
+    const q = query.toLowerCase()
+    const list = people.filter((p) => !q || p.name.toLowerCase().includes(q))
+    app.innerHTML = `<header class="top"><div><h1>McLauncher admin</h1><p class="muted">${people.filter((p) => !p.test).length} players, ${people.filter((p) => p.admin).length} admins</p></div>
+        <button class="btn" id="out">Sign out</button></header>
+      <div class="tools">
+        <input class="input" id="q" placeholder="Find a player" value="${esc(query)}" autocomplete="off">
+        <form class="add" id="add"><input class="input" id="newAdmin" placeholder="Minecraft name" maxlength="16" pattern="[A-Za-z0-9_]{1,16}" required><button class="btn gold">Make admin</button></form>
+      </div>
+      <table><thead><tr><th>Player</th><th>Admin</th><th>Items</th><th>Last seen</th><th></th></tr></thead>
+      <tbody>${list.map(row).join('') || '<tr><td colspan="5" class="muted">Nobody matches.</td></tr>'}</tbody></table>
+      <p class="muted" style="margin-top:14px;font-size:13px">Admins post in #news and can give cases and items. A change counts right away, and in the chat after their next sign-in.</p>`
+    const q2 = document.getElementById('q')
+    q2.oninput = () => { query = q2.value; const pos = q2.selectionStart; renderList(); const again = document.getElementById('q'); again.focus(); again.setSelectionRange(pos, pos) }
+    document.getElementById('out').onclick = async () => {
+      await rpc('site_logout', { p_token: token }).catch(() => {})
+      token = ''
+      sessionStorage.removeItem('mcl.admin')
+      renderLogin()
+    }
+    document.getElementById('add').onsubmit = (e) => {
+      e.preventDefault()
+      const name = document.getElementById('newAdmin').value.trim()
+      act(() => rpc('site_set_admin', { p_token: token, p_name: name, p_on: true }), `${name} is an admin now.`)
+    }
+    app.querySelectorAll('[data-admin]').forEach((b) => (b.onclick = () => {
+      const on = b.getAttribute('aria-checked') !== 'true'
+      const name = b.dataset.admin
+      act(() => rpc('site_set_admin', { p_token: token, p_name: name, p_on: on }), on ? `${name} is an admin now.` : `${name} isn’t an admin anymore.`)
+    }))
+    app.querySelectorAll('[data-mute]').forEach((b) => (b.onclick = () => {
+      const min = Number(b.dataset.min)
+      act(() => rpc('site_mute', { p_token: token, p_chat_id: b.dataset.mute, p_minutes: min }), min ? 'Muted in the chat.' : 'Unmuted.')
+    }))
+    app.querySelectorAll('[data-unpause]').forEach((b) => (b.onclick = () =>
+      act(() => rpc('site_unpause', { p_token: token, p_uuid: b.dataset.unpause }), 'Unpaused. They can play again.')))
+  }
+
+  async function act(fn, done) {
+    try {
+      await fn()
+      toast(done)
+      await load()
+    } catch (e) {
+      toast(e.message)
+    }
+  }
+
+  if (token) load().catch(() => renderLogin())
+  else renderLogin()
+</script>
+</body>
+</html>

@@ -33,6 +33,14 @@ api:
   host: "0.0.0.0"
   port: 25566
 
+# Links the game chat with #general in McLauncher's chat (it lives on Supabase, so it works while this server is off).
+# secret: the value in the bridge_secrets table of the McLauncher Supabase project. Empty = no link.
+chat-bridge:
+  enabled: true
+  url: "https://clyucqcuhfajuomuefoh.supabase.co"
+  key: "sb_publishable_AwIJjLilUMJRtfxJVS5a5Q_f5Lt78_H"
+  secret: ""
+
 # Minecraft names that can use McLauncher's dev tools (give cases and items).
 admins:
   - YesDrip

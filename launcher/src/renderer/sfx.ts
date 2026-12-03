@@ -74,6 +74,23 @@ function sleigh(when = 0, gain = 0.05): void {
 }
 
 export const sfx = {
+  /** New chat message for you: two soft bell notes and a whisper of sleigh bells. */
+  ping(): void {
+    const a = audio()
+    if (!a) return
+    const t = a.ctx.currentTime
+    ;[1318.5, 1975.5].forEach((f, i) => {
+      const o = a.ctx.createOscillator()
+      const g = a.ctx.createGain()
+      o.type = 'sine'
+      o.frequency.value = f
+      env(g, t + i * 0.09, 0.07, 0.003, 0.35)
+      o.connect(g).connect(a.out)
+      o.start(t + i * 0.09)
+      o.stop(t + i * 0.09 + 0.45)
+    })
+    sleigh(0.05, 0.012)
+  },
   /** Blocky UI click, like pressing a stone button. */
   click(): void {
     const a = audio()

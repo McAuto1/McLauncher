@@ -5,6 +5,7 @@ import './styles/tokens.css'
 import './styles/scene.css'
 import './styles/app.css'
 import './styles/cases.css'
+import './styles/chat.css'
 import type { Api } from '../preload'
 import type {
   Account, Catalog, Content, LaunchStep, Me, ModEntry, OpenResult, PublicPlayer, Result, ServerStatus, Settings, Slot, Track, UiConfig
@@ -20,12 +21,13 @@ import { buildLights } from './scene/lights'
 import { buildFrost } from './scene/frost'
 import { setFriendOrnaments } from './scene/tree'
 import { hideSkin, pauseSkin, setHomeLook, showSkin, type Look } from './skin'
-import { caseById, caseForDoor, cardHtml, cos, doors, gradientText, itemById, L, media, myCard, today } from './cosmetics'
+import { caseById, caseForDoor, cardHtml, cos, doors, gradientText, itemById, L, media, myCard, today, type CardData } from './cosmetics'
 import { renderAdvent, type AdventCtx } from './advent'
 import { renderWardrobe, wardrobeVisible, type WardrobeCtx } from './wardrobe'
 import { playCase, rollLocal } from './caseOpen'
-import { applyUi, DEFAULT_UI, fake, fakeMe, fakePlayers, isDev, localUi, normalizeUi, renderDev, saveFake, saveLocalUi, type DevCtx } from './devtools'
+import { applyUi, DEFAULT_UI, fake, fakeMe, fakePlayers, isDev, localUi, normalizeUi, renderDev, saveFake, saveLocalUi, testPlayer, type DevCtx } from './devtools'
 import { initEggs, renderSecretCount, showDriller, showLumen, showMoon } from './eggs'
+import { chatPlayers, chatShown, createTestProfile, deleteTestProfile, openDm, renderChat, setChatAccount, testTag, type ChatCtx } from './chat'
 
 declare global { interface Window { ml: Api } }
 const ml = window.ml
@@ -102,7 +104,26 @@ function openPage(page: string): void {
   wardrobeVisible(page === 'wardrobe', wardrobeCtx)
   if (page === 'log') scrollLog()
   if (page === 'friends') refreshPlayers()
+  $('btn-chat').setAttribute('aria-pressed', String(page === 'chat'))
+  chatShown(page === 'chat')
 }
+
+// ---------- chat (left rail) ----------
+const chatCtx: ChatCtx = {
+  isOpen: () => view.dataset.page === 'chat',
+  badge: (dmCount, channels) => {
+    const b = $('chat-badge')
+    b.hidden = !dmCount && !channels
+    b.textContent = dmCount ? (dmCount > 9 ? '9+' : String(dmCount)) : ''
+    b.classList.toggle('dot', !dmCount)
+  },
+  players: () => renderFriends()
+}
+$('btn-chat').onclick = () => {
+  if (view.dataset.page !== 'chat') sfx.tab()
+  openPage('chat')
+}
+addEventListener('focus', () => { if (view.dataset.page === 'chat') chatShown(true) })
 allTabs().forEach((tab) => {
   tab.onclick = () => {
     if (tab.getAttribute('aria-selected') !== 'true') sfx.tab()
@@ -119,12 +140,18 @@ allTabs().forEach((tab) => {
 })
 
 // ---------- account ----------
-/** Who the launcher shows: the signed-in account, or YesDrip's test profile from the dev tools. */
-const who = (): Account | null => (account && fake.profile ? { ...account, name: fake.profile.name, uuid: fake.profile.name } : account)
+/** The test profile in use, only for the dev account. */
+const testing = () => (isDev(account?.name) ? fake.profile : null)
+/** Who the launcher shows: the signed-in account, or one of YesDrip's test profiles from the dev tools. */
+const who = (): Account | null => {
+  const tp = testing()
+  return account && tp ? { ...account, name: tp.name, uuid: tp.name } : account
+}
+const syncChat = () => void setChatAccount(account, chatCtx, testing()?.name ?? null)
 
 function renderIdentity(): void {
   const a = who()
-  $('profile-name').textContent = a ? a.name : t('account.none')
+  $('profile-name').innerHTML = a ? esc(a.name) + testTag({ test: !!testing() }) : esc(t('account.none'))
   const img = $<HTMLImageElement>('profile-head')
   img.hidden = !a
   if (a) img.src = head(a.uuid, 40)
@@ -146,6 +173,7 @@ function showAccount(a: Account | null): void {
   renderPlay()
   renderCosmetics()
   refreshMe()
+  syncChat()
 }
 
 $('btn-login').onclick = async () => {
@@ -186,7 +214,7 @@ async function refreshMe(): Promise<void> {
     renderCosmetics()
     return
   }
-  if (fake.profile) {
+  if (testing()) {
     cos.me = fakeMe(today())
     cos.meError = ''
     renderCosmetics()
@@ -224,9 +252,10 @@ async function refreshPlayers(): Promise<void> {
 }
 
 async function equip(slot: Slot, item: string | null): Promise<void> {
-  if (fake.profile) {
-    if (item) fake.profile.equipped[slot] = item
-    else delete fake.profile.equipped[slot]
+  const tp = testing()
+  if (tp) {
+    if (item) tp.equipped[slot] = item
+    else delete tp.equipped[slot]
     saveFake()
     cos.me = fakeMe(today())
     sfx.jingle()
@@ -247,13 +276,14 @@ async function equip(slot: Slot, item: string | null): Promise<void> {
 }
 
 async function openCase(req: { door: string } | { bonus: string }): Promise<void> {
-  if (fake.profile) {
+  const tp = testing()
+  if (tp) {
     // Test profile: roll on this PC with the case's odds, nothing reaches the server.
     if (!('door' in req)) return
     const c = caseForDoor(req.door)
     const it = c && rollLocal(c.id)
     if (!c || !it) return
-    fake.profile.doors[req.door] = it.id
+    tp.doors[req.door] = it.id
     saveFake()
     await playCase({ caseId: c.id, item: it.id, duplicate: false, canEquip: true, onEquip: (x) => equip(x.type, x.id) })
     await refreshMe()
@@ -306,9 +336,31 @@ function toggleProfile(on: boolean = $('profile-pop').hidden === true): void {
   show('profile-pop', on)
   if (on) {
     const a = who()!
-    $('profile-pop-card').innerHTML = cardHtml(myCard(a.name, a.uuid))
+    $('profile-pop-card').innerHTML = cardHtml({ ...myCard(a.name, a.uuid), test: !!testing() })
+    renderSwitcher()
     $('btn-pop-wardrobe').focus()
   }
+}
+
+/** YesDrip only: switch between the real account and the test profiles from the profile pop-up. */
+function renderSwitcher(): void {
+  const box = $('profile-pop-switch')
+  box.hidden = !isDev(account?.name) || !fake.profiles.length
+  if (box.hidden || !account) return
+  const cur = testing()?.name ?? null
+  const rows = [{ name: account.name, test: false, id: '' }, ...fake.profiles.map((p) => ({ name: p.name, test: true, id: p.name }))]
+  box.innerHTML = `<p class="pop-switch-title">${esc(t('account.switchTo'))}</p>` + rows.map((r) => `
+    <button class="pop-switch-row${(r.id || null) === cur ? ' on' : ''}" data-as="${esc(r.id)}" ${(r.id || null) === cur ? 'aria-current="true"' : ''}>
+      <img src="${head(r.test ? r.name : account!.uuid, 24)}" alt="" width="24" height="24"><span>${esc(r.name)}${testTag(r)}</span></button>`).join('')
+  box.querySelectorAll<HTMLButtonElement>('[data-as]').forEach((b) => (b.onclick = () => {
+    const next = b.dataset.as || null
+    if (next === cur) return
+    fake.active = next
+    saveFake()
+    sfx.tab()
+    devCtx.fakeChanged()
+    toast(t('account.nowAs', { name: next ?? account!.name }))
+  }))
 }
 $('profile').onclick = () => toggleProfile()
 $('profile').onkeydown = (e) => {
@@ -363,27 +415,38 @@ function renderOrnaments(): void {
 }
 
 // ---------- friends ----------
+// Everyone: players from the game server (when it's on), everyone in the chat (works without the server),
+// YesDrip's other test profiles, and test friends. Chat players get a Message button.
 function renderFriends(): void {
   if (!content) return
   const online = new Set(status?.names ?? [])
-  const mine = who()?.name
+  const mine = who()?.name.toLowerCase()
   const grid = $('friend-list')
-  const tests = fakePlayers()
-  if (cos.playersOk || tests.length) {
-    const list = [...(cos.playersOk ? cos.players : []), ...tests]
-      .filter((p) => p.name !== mine)
-      .map((p) => ({ ...p, online: p.online || online.has(p.name) }))
-      .sort((a, b) => Number(b.online) - Number(a.online) || b.lastSeen - a.lastSeen)
-    $('friends-sub').textContent = t('friends.sub', { n: list.filter((p) => p.online).length, m: list.length })
-    grid.innerHTML = list.length ? list.map((p) => cardHtml(p)).join('') : `<p class="muted">${esc(t('friends.empty'))}</p>`
-  } else {
-    const names = [...new Set([...online, ...content.friends])].filter((n) => n !== mine)
-    names.sort((a, b) => Number(online.has(b)) - Number(online.has(a)))
-    $('friends-sub').textContent = t('friends.noApi')
-    grid.innerHTML = names.length
-      ? names.map((n) => cardHtml({ name: n, uuid: n, equipped: {}, online: online.has(n) })).join('')
-      : `<p class="muted">${esc(t('friends.empty'))}</p>`
+  const chat = chatPlayers()
+  const key = (name: string, test?: boolean) => `${test ? 't' : 'r'}:${name.toLowerCase()}`
+  const chatId = new Map(chat.map((p) => [key(p.name, p.test), p.id]))
+  const list = new Map<string, CardData & { lastSeen: number }>()
+  const add = (p: CardData & { lastSeen: number }) => {
+    const k = key(p.name, p.test)
+    if (list.has(k) || (!p.test === !testing() && p.name.toLowerCase() === mine)) return
+    list.set(k, { ...p, chatId: chatId.get(k) })
   }
+  if (cos.playersOk) for (const p of cos.players) add({ ...p, online: p.online || online.has(p.name) })
+  if (isDev(account?.name)) {
+    for (const p of fake.profiles) if (p.name !== testing()?.name) add(testPlayer(p))
+    for (const p of fakePlayers()) add(p)
+  }
+  for (const p of chat) add({ name: p.name, uuid: p.test ? p.name : p.mc_uuid, equipped: {}, online: online.has(p.name), lastSeen: Date.parse(p.last_seen) / 1000, test: p.test })
+  if (!cos.playersOk) for (const n of [...online, ...content.friends]) add({ name: n, uuid: n, equipped: {}, online: online.has(n), lastSeen: 0 })
+  const all = [...list.values()].sort((a, b) => Number(b.online) - Number(a.online) || Number(!!a.test) - Number(!!b.test) || b.lastSeen - a.lastSeen)
+  $('friends-sub').textContent = cos.playersOk || chat.length
+    ? t('friends.sub', { n: all.filter((p) => p.online).length, m: all.length })
+    : t('friends.noApi')
+  grid.innerHTML = all.length ? all.map((p) => cardHtml(p)).join('') : `<p class="muted">${esc(t('friends.empty'))}</p>`
+  grid.querySelectorAll<HTMLButtonElement>('[data-chat-id]').forEach((b) => (b.onclick = async () => {
+    openPage('chat')
+    if (!(await openDm(b.dataset.chatId!))) toast(t('friends.noChat'))
+  }))
 }
 
 // ---------- mods (read only: what the locked modpack contains) ----------
@@ -453,16 +516,16 @@ function renderPlay(): void {
   btn.classList.toggle('busy', gameState === 'busy')
   btn.classList.toggle('running', gameState === 'running')
   btn.classList.toggle('signin', !account && gameState === 'idle')
-  const testing = !!(account && fake.profile)
-  const paused = !testing && !!cos.me?.paused
-  btn.disabled = gameState !== 'idle' || testing || paused
-  btn.classList.toggle('blocked', gameState === 'idle' && (testing || paused))
+  const test = !!(account && testing())
+  const paused = !test && !!cos.me?.paused
+  btn.disabled = gameState !== 'idle' || test || paused
+  btn.classList.toggle('blocked', gameState === 'idle' && (test || paused))
   $('play-label').textContent =
-    gameState === 'busy' ? lastStep || '…' : gameState === 'running' ? t('play.running') : testing ? t('play.testing') : paused ? t('play.paused') : account ? t('play') : t('play.signin')
-  if (gameState === 'idle' && (testing || paused)) {
+    gameState === 'busy' ? lastStep || '…' : gameState === 'running' ? t('play.running') : test ? t('play.testing') : paused ? t('play.paused') : account ? t('play') : t('play.signin')
+  if (gameState === 'idle' && (test || paused)) {
     $('play-fill').style.width = '0'
     $('play-note').classList.toggle('err', paused)
-    $('play-note').textContent = testing ? t('play.testingNote') : t('play.pausedNote', { reason: cos.me?.paused ?? '' })
+    $('play-note').textContent = test ? t('play.testingNote') : t('play.pausedNote', { reason: cos.me?.paused ?? '' })
   } else if (gameState === 'idle') {
     $('play-fill').style.width = '0'
     const note = $('play-note')
@@ -587,6 +650,7 @@ async function applyGraphics(): Promise<void> {
 
 function applySettings(): void {
   setLang(settings.lang)
+  renderChat()
   configureSfx(settings.sfx, settings.sfxVolume)
   music.setVolume(settings.musicVolume)
   applyGraphics()
@@ -714,7 +778,12 @@ const devCtx: DevCtx = {
     renderOrnaments()
     refreshMe()
     renderFriends()
+    renderPlay()
+    syncChat()
+    if (!$('profile-pop').hidden) toggleProfile(true)
   },
+  createTest: (name) => createTestProfile(name),
+  deleteTest: (name) => deleteTestProfile(name),
   paused: async () => {
     const r: Result<Array<{ name: string; reason: string; at: number }>> = await ml.pausedList()
     if (!r.ok) throw new Error(r.error)

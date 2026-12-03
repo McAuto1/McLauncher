@@ -26,6 +26,7 @@ const api = {
   give: (player: string, item: string) => ipcRenderer.invoke('api:give', player, item),
   pausedList: () => ipcRenderer.invoke('api:paused'),
   unpause: (player: string) => ipcRenderer.invoke('api:unpause', player),
+  chatSignIn: () => ipcRenderer.invoke('chat:signIn'),
   copy: (text: string) => ipcRenderer.invoke('clipboard:write', text),
   music: () => ipcRenderer.invoke('music:list'),
   getSettings: () => ipcRenderer.invoke('settings:get'),

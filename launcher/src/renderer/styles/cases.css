@@ -170,6 +170,16 @@
 .pcard-stats span { font-weight: 800; }
 .pcard-stats .muted { font-weight: 600; }
 .pcard-best { white-space: nowrap; }
+.pcard-dm { justify-self: start; display: inline-flex; align-items: center; gap: 6px; margin-top: var(--s-2); }
+.pcard-dm svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+
+/* Profile pop-up: switch between the real account and test profiles (dev only). */
+.pop-switch { display: grid; gap: 2px; padding-top: var(--s-2); border-top: 1px solid var(--border); }
+.pop-switch-title { padding: 0 var(--s-2) var(--s-1); font-size: var(--fs-12); font-weight: 800; color: var(--text-3); }
+.pop-switch-row { display: flex; align-items: center; gap: var(--s-2); width: 100%; min-height: 34px; padding: 4px var(--s-2); border-radius: var(--r-sm); color: var(--text-2); font-weight: 700; text-align: left; }
+.pop-switch-row:hover { background: var(--surface-hover); color: var(--text); }
+.pop-switch-row.on { background: rgb(159 211 255 / 0.12); color: var(--text); }
+.pop-switch-row img { border-radius: 5px; image-rendering: pixelated; }
 
 .profile { cursor: pointer; border-radius: var(--r-md); padding: var(--s-1) var(--s-2) var(--s-1) var(--s-1); margin-left: calc(var(--s-1) * -1); transition: background var(--t-fast); }
 .profile:hover { background: var(--surface-hover); }

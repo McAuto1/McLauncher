@@ -1,6 +1,7 @@
 import type { CaseType, Catalog, CatalogItem, L10n, Me, PublicPlayer, Rarity, Slot } from '../shared/config'
 import { esc, head } from './util'
 import { lang, t } from './i18n'
+import { testTag } from './chat'
 
 /** Everything the renderer knows about cases and items. Filled by main.ts. */
 export const cos = {
@@ -161,6 +162,10 @@ export interface CardData {
   online?: boolean
   lastSeen?: number
   you?: boolean
+  /** A test profile or test friend (shows a Test tag). */
+  test?: boolean
+  /** Their chat id, if they are in the chat (shows a Message button). */
+  chatId?: string
 }
 
 function seen(ts: number | undefined): string {
@@ -186,9 +191,10 @@ export function cardHtml(p: CardData): string {
     <div class="pcard-banner" style="background:${patternBg(card.pattern, card.accent)}, linear-gradient(135deg, ${card.colors[0]}, ${card.colors[1]})"></div>
     <div class="pcard-body">
       <div class="pcard-avatar"><img src="${head(p.uuid || p.name, 64)}" alt="" width="56" height="56">${p.online !== undefined ? '<i class="pcard-dot"></i>' : ''}</div>
-      <h3 class="pcard-name"><span style="${gradientText(name?.colors)}">${esc(p.name)}</span></h3>
+      <h3 class="pcard-name"><span style="${gradientText(name?.colors)}">${esc(p.name)}</span>${testTag(p)}</h3>
       ${state ? `<p class="pcard-state">${esc(state)}</p>` : ''}
       <div class="pcard-wear">${wear.length ? wear.map((w) => `<span class="pcard-item" title="${esc(L(w.name))}" style="--r:${rarityOf(w.rarity)?.color}">${iconHtml(w, 26)}</span>`).join('') : `<span class="pcard-none">${esc(t('card.nothing'))}</span>`}</div>
+      ${p.chatId && !p.you ? `<button class="btn-ghost sm pcard-dm" data-chat-id="${esc(p.chatId)}"><svg><use href="#i-chat"/></svg>${esc(t('friends.message'))}</button>` : ''}
       ${p.items !== undefined ? `<p class="pcard-stats"><b>${esc(t('card.items', { n: p.items }))}</b>${best ? `<span class="pcard-best"><span style="color:${best.color}">${esc(L(best.name))}</span> <span class="muted">${esc(t('card.best'))}</span></span>` : ''}</p>` : ''}
     </div>
   </article>`

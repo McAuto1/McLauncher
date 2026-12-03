@@ -14,6 +14,7 @@ import { clearManaged, getManifest, lastManifest, packDir, syncPack, type Manife
 import { sanitizeOptions } from './ticket'
 import { apiEquip, apiGive, apiGrant, apiMe, apiOpen, apiPaused, apiPing, apiPlayers, apiUnpause, forgetApiSession } from './api'
 import { cosmeticsResponse, loadCatalog } from './cosmetics'
+import { chatSignIn } from './chat'
 import { mcSongFile, mcTracks } from './mcmusic'
 
 let win: BrowserWindow | null = null
@@ -183,6 +184,7 @@ ipcMain.handle('api:equip', wrap((slot: string, item: string | null) => apiEquip
 ipcMain.handle('api:grant', wrap((player: string, caseId: string, count: number) => apiGrant(player, caseId, count)))
 ipcMain.handle('api:give', wrap((player: string, item: string) => apiGive(player, item)))
 ipcMain.handle('api:paused', wrap(() => apiPaused()))
+ipcMain.handle('chat:signIn', wrap(() => chatSignIn()))
 ipcMain.handle('api:unpause', wrap((player: string) => apiUnpause(player)))
 ipcMain.handle('cosmetics:catalog', () => loadCatalog())
 ipcMain.handle('clipboard:write', (_e, text: string) => clipboard.writeText(String(text)))

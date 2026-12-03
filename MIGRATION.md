@@ -17,8 +17,8 @@ Stop the local server first: type `stop` in its window.
 | From `server-local\data\` | To the host | Why |
 |---|---|---|
 | `plugins\mclauncher-guard-*.jar` (or the newest `server-plugin\build\libs` jar) | `plugins/` | the plugin |
-| `plugins\McLauncherGuard\config.yml` | `plugins/McLauncherGuard/` | keeps the same `ticket-secret` and admins |
-| `plugins\McLauncherGuard\players\` | `plugins/McLauncherGuard/players/` | everyone's advent doors, items, equipped looks and paused accounts |
+| `plugins\McLauncherGuard\config.yml` | `plugins/McLauncherGuard/` | keeps the same `ticket-secret` (it must equal `ticket_secret` in the Supabase `settings` table, which signs the join tickets) |
+| `plugins\McLauncherGuard\config.yml` → `chat-bridge` | same file | links game chat with McLauncher's #General. The chat itself is on Supabase and doesn't move |
 | `whitelist.json`, `ops.json` | server root | who may join, who is admin |
 | `world*` folders | same names | only to keep the test world. For a fresh world, skip them |
 
@@ -35,20 +35,16 @@ In `launcher/src/shared/config.ts`:
 
 - `serverAddress`: the host's address (for example `something.my.pebble.host` or an IP)
 - `serverPort`: the game port the host gives you
-- `apiUrl`: `http://<same address>:<same game port>`. The API shares the Minecraft port.
+- `apiUrl`: leave it. Advent cases, items, the wardrobe, friends' cards and join tickets live on Supabase (function `mcl-api`, table `players`), so they don't move.
 
 Then bump `version` in `launcher/package.json` and run `npm run release` (needs `GH_TOKEN`). Every open McLauncher updates itself within 10 minutes.
 
 ## 4. Test
 
-1. Press Play in McLauncher. Sign-in, the advent calendar and the friends list should load. That proves the API works through the game port.
+1. Press Play in McLauncher. The game should start and join the host.
 2. Join. You should get in without a kick, and your cape should show.
 
-**If the API doesn't answer** (for example, the host's DDoS filter only lets Minecraft traffic through the game port):
-
-1. Add an extra port in the PebbleHost panel (one click).
-2. In `plugins/McLauncherGuard/config.yml`, set `api.share-minecraft-port: false` and `api.port: <that port>`.
-3. Set `apiUrl` to `http://<address>:<that port>`, then release again.
+**Admins** are set on the admin website (`admin-site/`, on Vercel as mclauncher-admin), not in `config.yml`.
 
 ## Always needed (local or hosted)
 

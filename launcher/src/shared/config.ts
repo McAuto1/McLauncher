@@ -15,11 +15,18 @@ export const CONFIG = {
   // Your own Azure app (approved by Mojang). Empty = msmc's built-in default, OK for local testing only.
   azureClientId: '',
 
-  // The McLauncherGuard plugin's web API. It shares the Minecraft port, so same address and port as the server.
-  apiUrl: 'http://localhost:25565',
+  // McLauncher's web API (advent cases, items, wardrobe, friends' cards, join tickets). It runs on Supabase
+  // (function mcl-api), so it works while the Minecraft server is off. Join tickets are signed with the same
+  // secret as ticket-secret in McLauncherGuard's config.yml (Supabase table settings, key ticket_secret).
+  apiUrl: 'https://clyucqcuhfajuomuefoh.supabase.co/functions/v1/mcl-api',
 
   // Where cosmetics art lives (catalog.json, capes/, hats/). Must end with a slash. Bundled copies are the fallback.
   cosmeticsUrl: 'https://raw.githubusercontent.com/McAuto1/McLauncher/main/modpack/cosmetics/',
+
+  // Chat (Supabase). Works even when the Minecraft server is off. The key is the public "publishable" key:
+  // safe to ship, the database rules decide what each player can read and write.
+  chatUrl: 'https://clyucqcuhfajuomuefoh.supabase.co',
+  chatKey: 'sb_publishable_AwIJjLilUMJRtfxJVS5a5Q_f5Lt78_H',
 
   // How often McLauncher looks for a new version of itself and of the modpack/news.
   updateCheckMinutes: 10,

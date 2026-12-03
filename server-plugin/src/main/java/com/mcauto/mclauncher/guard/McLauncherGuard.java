@@ -58,6 +58,7 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 	private Store store;
 	private ApiServer api;
 	private ApiBridge bridge;
+	private ChatBridge chat;
 	private long tick;
 
 	@Override
@@ -80,10 +81,22 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 			getLogger().warning("ticket-secret is still the default. Set your own long random secret in config.yml.");
 		}
 		startApi();
+		startChat();
+	}
+
+	/** Links the game chat with McLauncher's #general (Supabase). Off until chat-bridge.secret is set. */
+	private void startChat() {
+		if (chat != null) chat.stop();
+		chat = null;
+		String secret = getConfig().getString("chat-bridge.secret", "");
+		if (!getConfig().getBoolean("chat-bridge.enabled", true) || secret.isBlank()) return;
+		chat = new ChatBridge(this, http, getConfig().getString("chat-bridge.url", ""), getConfig().getString("chat-bridge.key", ""), secret);
+		chat.start();
 	}
 
 	@Override
 	public void onDisable() {
+		if (chat != null) chat.stop();
 		if (bridge != null) bridge.uninstall();
 		bridge = null;
 		if (api != null) api.stop();
@@ -379,6 +392,7 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 	public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, String @NotNull [] args) {
 		if (args.length == 1 && args[0].equalsIgnoreCase("reload")) {
 			loadAll();
+			startChat();
 			sender.sendMessage("McLauncherGuard reloaded. Manifest and catalog are loading in the background.");
 			return true;
 		}
