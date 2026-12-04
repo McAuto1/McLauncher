@@ -240,7 +240,28 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 
 	// ------------------------------------------------------------------ join check
 
+	/**
+	 * Error codes shown instead of the reason (hide-kick-reasons, on by default), so someone trying to get in
+	 * without McLauncher learns nothing. The server log still says what happened, with the same code.
+	 */
+	static final Map<String, String> KICK_CODES = Map.of(
+		"no-launcher", "x18000021", // no ticket in time
+		"bad-ticket", "x18000022",  // ticket fake, too old or for someone else
+		"bad-mods", "x18000023",    // mods not in the modpack
+		"bad-packs", "x18000024",   // resource packs from files
+		"bad-client", "x18000025",  // extra Java tools (agents)
+		"paused", "x18000026",      // account paused
+		"wrong-client", "x18000027" // not a Fabric game at all (vanilla, Lunar, Badlion...)
+	);
+
 	private void kick(Player p, String key, String detail) {
+		String code = KICK_CODES.get(key);
+		if (code != null && getConfig().getBoolean("hide-kick-reasons", true)) {
+			getLogger().info(p.getName() + " kicked " + code + " (" + key + (detail.isEmpty() ? "" : ": " + detail) + ")");
+			p.kick(MiniMessage.miniMessage().deserialize(
+				"<red>Couldn't join La Gran Serie.</red>\n\n<gray>Error <code></gray>", Placeholder.unparsed("code", code)));
+			return;
+		}
 		String raw = getConfig().getString("kick-messages." + key, "<red>Join with McLauncher.</red>");
 		p.kick(MiniMessage.miniMessage().deserialize(raw, Placeholder.unparsed("mods", detail)));
 	}
@@ -253,7 +274,16 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 			afterVerified(p);
 			return;
 		}
-		long ticks = getConfig().getLong("kick-after-seconds", 6) * 20L;
+		// McLauncher always starts Fabric, and the client says which game it is before it joins. Anything
+		// else (vanilla, Lunar, Badlion, Feather...) can never send a ticket: out right away.
+		String brand = p.getClientBrandName();
+		if (brand != null && !brand.toLowerCase(java.util.Locale.ROOT).contains("fabric")) {
+			e.joinMessage(null);
+			kick(p, "wrong-client", brand);
+			return;
+		}
+		// A real McLauncher game sends its ticket the moment it joins; this is only for clients that pretend.
+		long ticks = Math.max(1, getConfig().getLong("ticket-timeout-seconds", 3)) * 20L;
 		p.getScheduler().runDelayed(this, task -> {
 			if (p.isOnline() && !verified.contains(p.getUniqueId())) {
 				getLogger().info(p.getName() + " joined without McLauncher.");

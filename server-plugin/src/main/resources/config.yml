@@ -7,8 +7,16 @@ ticket-secret: change-me-to-a-long-random-string
 # How old a join ticket may be. McLauncher gets a fresh one every time a player presses Play.
 max-ticket-age-hours: 12
 
-# Seconds a player has after joining to send their ticket before they get kicked.
-kick-after-seconds: 6
+# Seconds a player has after joining to send their ticket before they get kicked. McLauncher sends it at once.
+# Games that aren't Fabric (vanilla, Lunar, Badlion...) are kicked the moment they join.
+ticket-timeout-seconds: 3
+
+# Kick messages show only an error code, not the reason (the server log has the reason):
+#   x18000021 no ticket in time        x18000022 bad or old ticket     x18000023 mods not in the modpack
+#   x18000024 resource packs           x18000025 extra Java tools      x18000026 account paused
+#   x18000027 not a Fabric game (vanilla, Lunar, Badlion...)
+# false = the old readable messages below.
+hide-kick-reasons: true
 
 # If set, the ticket's modpack version must match this (e.g. "2026.12.1"). Leave empty to skip.
 modpack-version: ""
