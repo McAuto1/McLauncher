@@ -119,16 +119,16 @@ function renderDetail(ctx: AdventCtx): void {
 function renderBonus(ctx: AdventCtx): void {
   const box = $('advent-bonus')
   const entries = Object.entries(cos.me?.bonus ?? {}).filter(([, n]) => n > 0)
-  box.innerHTML = `<h4 class="eyebrow-title">${esc(t('advent.bonus'))}</h4>${
-    entries.length
-      ? `<ul class="bonus-list">${entries
-          .map(([id, n]) => {
-            const c = caseById(id)
-            return `<li>${gift(c, 28)}<span>${esc(L(c?.name) || id)}</span><b>×${n}</b><button class="btn-ghost" data-bonus="${esc(id)}" ${busy ? 'disabled' : ''}>${esc(t('advent.open'))}</button></li>`
-          })
-          .join('')}</ul>`
-      : `<p class="muted small">${esc(t('advent.bonusNone'))}</p>`
-  }`
+  // Only shown when an admin or an event gave you extra cases.
+  box.hidden = !entries.length
+  box.innerHTML = entries.length
+    ? `<h4 class="eyebrow-title">${esc(t('advent.bonus'))}</h4><ul class="bonus-list">${entries
+        .map(([id, n]) => {
+          const c = caseById(id)
+          return `<li>${gift(c, 28)}<span>${esc(L(c?.name) || id)}</span><b>×${n}</b><button class="btn-ghost" data-bonus="${esc(id)}" ${busy ? 'disabled' : ''}>${esc(t('advent.open'))}</button></li>`
+        })
+        .join('')}</ul>`
+    : ''
   box.querySelectorAll<HTMLButtonElement>('[data-bonus]').forEach((b) => {
     b.onclick = () => run(ctx, { bonus: b.dataset.bonus! }, b)
   })

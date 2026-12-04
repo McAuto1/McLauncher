@@ -72,7 +72,10 @@ export async function cosmeticsResponse(path: string): Promise<Response> {
 
 /** The server's catalog wins (it is what cases roll from). Then GitHub, then the bundled copy. */
 export async function loadCatalog(): Promise<Catalog | null> {
+  // Running from source with MCL_LOCAL_CATALOG=1: use modpack/cosmetics/catalog.json, to try items before pushing.
+  const local = !app.isPackaged && process.env.MCL_LOCAL_CATALOG === '1'
   try {
+    if (local) throw new Error('local catalog')
     return (await apiCatalog()) as Catalog
   } catch {
     const data = await cosmeticFile('catalog.json')

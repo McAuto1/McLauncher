@@ -26,6 +26,12 @@ allowed-mods:
 # Cosmetics: where catalog.json and the textures live. Must end with a slash.
 cosmetics-url: "https://raw.githubusercontent.com/McAuto1/McLauncher/main/modpack/cosmetics/"
 
+# McLauncher's API on Supabase: what everyone wears (capes, hats, names, trails, cards). Checked every 20 s.
+cosmetics-api: "https://clyucqcuhfajuomuefoh.supabase.co/functions/v1/mcl-api"
+
+# Show each player's time on this server on the right of the tab list, like "(12.3h)".
+tab-playtime: true
+
 # McLauncher's web API (sign-in, advent cases, items, friends' cards).
 # By default it shares the Minecraft port: no extra port needed. apiUrl in McLauncher's config.ts = http://your-address:25565
 # Set share-minecraft-port to false to give it its own port instead (then open that port at your host).

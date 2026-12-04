@@ -123,6 +123,8 @@ export interface CatalogItem {
   icon?: string
   colors?: string[]
   particle?: string
+  /** How a trail moves: drift, puff, helix, notes, rise or spark (drawn by the server plugin). */
+  style?: string
   card?: { colors: [string, string]; pattern: string; accent: string }
   /** Only found through this secret (never in cases). */
   secret?: string

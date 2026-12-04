@@ -3,13 +3,12 @@ package com.mcauto.mclauncher.guard;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
-import org.bukkit.Color;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
-import org.bukkit.Particle;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -35,7 +34,10 @@ import java.time.Instant;
 import java.time.MonthDay;
 import java.time.ZoneId;
 import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -60,6 +62,10 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 	private ApiBridge bridge;
 	private ChatBridge chat;
 	private long tick;
+	private TabPlaytime playtime;
+	private volatile boolean syncing;
+	private volatile boolean syncWarned;
+	static final String DEFAULT_COSMETICS_API = "https://clyucqcuhfajuomuefoh.supabase.co/functions/v1/mcl-api";
 
 	@Override
 	public void onEnable() {
@@ -82,6 +88,16 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 		}
 		startApi();
 		startChat();
+		// What players wear lives in McLauncher's API (Supabase): check it every 20 s while someone is on.
+		getServer().getScheduler().runTaskTimerAsynchronously(this, this::syncEquipped, 100L, 400L);
+		startPlaytime();
+	}
+
+	private void startPlaytime() {
+		if (playtime != null) playtime.stop();
+		playtime = new TabPlaytime(this);
+		if (getConfig().getBoolean("tab-playtime", true)) playtime.start();
+		else playtime.remove();
 	}
 
 	/** Links the game chat with McLauncher's #general (Supabase). Off until chat-bridge.secret is set. */
@@ -97,6 +113,7 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 	@Override
 	public void onDisable() {
 		if (chat != null) chat.stop();
+		if (playtime != null) playtime.stop();
 		if (bridge != null) bridge.uninstall();
 		bridge = null;
 		if (api != null) api.stop();
@@ -308,6 +325,8 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 		d.lastSeen = Instant.now().getEpochSecond();
 		store.save(d);
 		applyName(p, d);
+		getServer().getScheduler().runTaskAsynchronously(this, this::syncEquipped);
+		if (playtime != null && getConfig().getBoolean("tab-playtime", true)) playtime.update(p);
 		// The new player learns what everyone wears; everyone else learns what the new player wears.
 		JsonObject all = new JsonObject();
 		for (Player o : getServer().getOnlinePlayers()) if (verified.contains(o.getUniqueId())) all.add(Store.clean(o.getUniqueId().toString()), ApiServer.equippedOf(data(o)));
@@ -315,6 +334,47 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 		JsonObject one = new JsonObject();
 		one.add(d.uuid, ApiServer.equippedOf(d));
 		for (Player o : getServer().getOnlinePlayers()) if (o != p && verified.contains(o.getUniqueId())) send(o, one, false);
+	}
+
+	/**
+	 * Off the main thread: reads what everyone wears from McLauncher's API and updates the players online.
+	 * Anyone whose look changed gets their name color, and every McLauncher player learns the new look.
+	 */
+	private void syncEquipped() {
+		if (syncing) return;
+		Set<String> online = new HashSet<>();
+		for (UUID u : verified) online.add(Store.clean(u.toString()));
+		if (online.isEmpty()) return;
+		syncing = true;
+		try {
+			String api = getConfig().getString("cosmetics-api", DEFAULT_COSMETICS_API);
+			if (api == null || api.isBlank()) return;
+			if (api.endsWith("/")) api = api.substring(0, api.length() - 1);
+			JsonObject root = JsonParser.parseString(get(api + "/api/players")).getAsJsonObject();
+			List<String> changed = new ArrayList<>();
+			for (JsonElement e : root.getAsJsonArray("players")) {
+				JsonObject o = e.getAsJsonObject();
+				String uuid = Store.clean(o.get("uuid").getAsString());
+				if (!online.contains(uuid)) continue;
+				Map<String, String> eq = new LinkedHashMap<>();
+				JsonObject src = o.has("equipped") && o.get("equipped").isJsonObject() ? o.getAsJsonObject("equipped") : new JsonObject();
+				for (Map.Entry<String, JsonElement> en : src.entrySet()) {
+					if (Catalog.SLOTS.contains(en.getKey()) && en.getValue().isJsonPrimitive()) eq.put(en.getKey(), en.getValue().getAsString());
+				}
+				Store.PlayerData d = store.get(uuid, o.has("name") && !o.get("name").isJsonNull() ? o.get("name").getAsString() : null);
+				if (eq.equals(d.equipped)) continue;
+				d.equipped = eq;
+				store.save(d);
+				changed.add(uuid);
+			}
+			if (!changed.isEmpty()) getServer().getScheduler().runTask(this, () -> changed.forEach(this::refresh));
+			syncWarned = false;
+		} catch (Exception e) {
+			if (!syncWarned) getLogger().warning("Couldn't read what players wear from McLauncher (" + e.getMessage() + "). Trying again soon.");
+			syncWarned = true;
+		} finally {
+			syncing = false;
+		}
 	}
 
 	/** Someone changed their equipped items in McLauncher. */
@@ -367,22 +427,7 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 			Location now = p.getLocation();
 			Location before = lastPos.put(p.getUniqueId(), now.clone());
 			if (before == null || before.getWorld() != now.getWorld() || before.distanceSquared(now) < 0.0025) continue;
-			Particle particle;
-			try {
-				particle = Particle.valueOf(it.raw().get("particle").getAsString());
-			} catch (RuntimeException e) {
-				continue;
-			}
-			JsonArray colors = it.raw().has("colors") ? it.raw().getAsJsonArray("colors") : new JsonArray();
-			Location at = now.clone().add(0, 0.15, 0);
-			if (particle == Particle.DUST && !colors.isEmpty()) {
-				String hex = colors.get((int) (tick % colors.size())).getAsString().substring(1);
-				p.getWorld().spawnParticle(particle, at, 3, 0.18, 0.05, 0.18, 0, new Particle.DustOptions(Color.fromRGB(Integer.parseInt(hex, 16)), 1.1f));
-			} else if (particle == Particle.NOTE) {
-				if (tick % 3 == 0) p.getWorld().spawnParticle(particle, at.add(0, 0.4, 0), 1, 0.2, 0.1, 0.2, 0);
-			} else {
-				p.getWorld().spawnParticle(particle, at, 2, 0.18, 0.05, 0.18, 0.01);
-			}
+			Trails.step(p, now, it.raw(), tick);
 		}
 	}
 
@@ -393,6 +438,7 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 		if (args.length == 1 && args[0].equalsIgnoreCase("reload")) {
 			loadAll();
 			startChat();
+			startPlaytime();
 			sender.sendMessage("McLauncherGuard reloaded. Manifest and catalog are loading in the background.");
 			return true;
 		}

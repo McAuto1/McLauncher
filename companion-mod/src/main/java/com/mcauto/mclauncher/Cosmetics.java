@@ -37,11 +37,12 @@ import java.util.concurrent.Executors;
 
 /**
  * Who wears which McLauncher cosmetic, plus the downloaded textures and hat models.
- * The server sends {"base": url, "full": bool, "players": {uuid: {cape, hat, name, trail, card}}}.
+ * The server sends {"base": url, "full": bool, "players": {uuid: {cape, hat, name, trail, card}}}. The card also
+ * colors that player's row in the tab list (TabBanner).
  * Art comes from base (catalog.json, capes/*.png, hats/*.json + .png). Trails are drawn by the server.
  */
 public final class Cosmetics {
-	public record Equip(String cape, String hat, String name) {}
+	public record Equip(String cape, String hat, String name, String card) {}
 	public record Hat(ModelPart part, Identifier texture) {}
 
 	private static final int MAX_BYTES = 2 * 1024 * 1024;
@@ -75,7 +76,7 @@ public final class Cosmetics {
 				if (uuid == null) continue;
 				if (!e.getValue().isJsonObject()) { players.remove(uuid); continue; }
 				JsonObject p = e.getValue().getAsJsonObject();
-				players.put(uuid, new Equip(str(p, "cape"), str(p, "hat"), str(p, "name")));
+				players.put(uuid, new Equip(str(p, "cape"), str(p, "hat"), str(p, "name"), str(p, "card")));
 			}
 		} catch (RuntimeException e) {
 			Companion.LOG.warn("Bad cosmetics message", e);
@@ -99,7 +100,7 @@ public final class Cosmetics {
 			if (o.has("base")) setBase(o.get("base").getAsString());
 			UUID uuid = parseUuid(str(o, "uuid") == null ? "" : str(o, "uuid"));
 			JsonObject eq = o.has("equipped") && o.get("equipped").isJsonObject() ? o.getAsJsonObject("equipped") : null;
-			if (uuid != null && eq != null) players.putIfAbsent(uuid, new Equip(str(eq, "cape"), str(eq, "hat"), str(eq, "name")));
+			if (uuid != null && eq != null) players.putIfAbsent(uuid, new Equip(str(eq, "cape"), str(eq, "hat"), str(eq, "name"), str(eq, "card")));
 		} catch (Exception e) {
 			Companion.LOG.warn("Could not read your McLauncher look", e);
 		}
@@ -148,6 +149,15 @@ public final class Cosmetics {
 			JsonObject item = items.get(e.name());
 			if (item != null && item.has("colors")) state.nameTag = gradient(state.nameTag.getString(), item.getAsJsonArray("colors"));
 		}
+	}
+
+	/** The profile card this player has on in McLauncher ({colors, pattern, accent}), or null. */
+	public static JsonObject cardFor(UUID uuid) {
+		if (uuid == null) return null;
+		Equip e = players.get(uuid);
+		if (e == null || e.card() == null) return null;
+		JsonObject item = items.get(e.card());
+		return item != null && item.has("card") && item.get("card").isJsonObject() ? item.getAsJsonObject("card") : null;
 	}
 
 	/** The hat to draw on the entity with this network id, or null. */

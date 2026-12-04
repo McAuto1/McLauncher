@@ -272,7 +272,9 @@ async function players() {
       let best = -1;
       for (const id of Object.keys(d.owned ?? {})) best = Math.max(best, order.indexOf(rarityOf.get(id) ?? ""));
       return {
-        uuid: d.uuid, name: d.name, equipped: d.equipped ?? {}, items: Object.keys(d.owned ?? {}).length,
+        // Items taken out of the catalog don't count and aren't worn.
+        uuid: d.uuid, name: d.name, items: Object.keys(d.owned ?? {}).filter((id) => rarityOf.has(id)).length,
+        equipped: Object.fromEntries(Object.entries(d.equipped ?? {}).filter(([, id]) => rarityOf.has(String(id)))),
         best: best >= 0 ? order[best] : undefined, online: false, lastSeen: d.last_seen,
       };
     }),

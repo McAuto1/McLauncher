@@ -80,8 +80,8 @@ export function patternBg(pattern: string, accent: string): string {
       return svgUrl(`<g fill='${a}'><circle cx='10' cy='40' r='1.6' opacity='.8'/><circle cx='28' cy='22' r='1.1' opacity='.6'/><circle cx='46' cy='34' r='2' opacity='.5'/><circle cx='38' cy='8' r='1' opacity='.7'/></g>`, 54, 50)
     case 'stripes':
       return `repeating-linear-gradient(135deg, ${a}55 0 10px, transparent 10px 22px)`
-    case 'village':
-      return svgUrl(`<g fill='${a}' opacity='.35'><path d='M4 40V26l9-8 9 8v14z'/><path d='M30 40V30l7-6 7 6v10z'/><rect x='10' y='30' width='3' height='3' fill='#ffd98f'/><rect x='35' y='32' width='3' height='3' fill='#ffd98f'/></g>`, 52, 40)
+    case 'petals':
+      return svgUrl(`<g fill='${a}'><g opacity='.55' transform='translate(12 12)'><ellipse rx='2.2' ry='3.6' transform='rotate(0) translate(0 -3)'/><ellipse rx='2.2' ry='3.6' transform='rotate(72) translate(0 -3)'/><ellipse rx='2.2' ry='3.6' transform='rotate(144) translate(0 -3)'/><ellipse rx='2.2' ry='3.6' transform='rotate(216) translate(0 -3)'/><ellipse rx='2.2' ry='3.6' transform='rotate(288) translate(0 -3)'/></g><rect x='38' y='10' width='3' height='3' opacity='.5' transform='rotate(25 39.5 11.5)'/><rect x='30' y='34' width='2.6' height='2.6' opacity='.4' transform='rotate(-20 31 35)'/><rect x='8' y='38' width='2.2' height='2.2' opacity='.45'/><rect x='46' y='42' width='3' height='3' opacity='.35' transform='rotate(40 47 43)'/></g>`, 56, 52)
     case 'aurora':
       return `linear-gradient(170deg, transparent 20%, ${a}40 35%, transparent 50%), linear-gradient(160deg, transparent 45%, ${a}30 60%, transparent 75%)`
     case 'sparkle':
@@ -106,21 +106,57 @@ function capeIcon(it: CatalogItem, h: number): string {
   return `<span class="ico-cape" style="width:${w}px;height:${h}px;background-image:url('${media(it.texture!)}');background-size:${512 * s}px ${256 * s}px;background-position:${-8 * s}px ${-8 * s}px"></span>`
 }
 
+/** A little picture of the particles each trail leaves, so no two look alike. */
 function trailIcon(it: CatalogItem, size: number): string {
   const c = it.colors?.length ? it.colors : ['#ffffff']
-  const pts = [[6, 30], [14, 22], [20, 28], [27, 16], [33, 21], [38, 9]]
-  const dots = pts
-    .map(([x, y], i) => {
-      const col = c[i % c.length]
-      const r = 1.4 + i * 0.45
-      return it.particle === 'ELECTRIC_SPARK' || it.particle === 'WAX_ON'
-        ? `<path d="M${x} ${y - r * 1.8}L${x + r * 0.5} ${y - r * 0.5}L${x + r * 1.8} ${y}L${x + r * 0.5} ${y + r * 0.5}L${x} ${y + r * 1.8}L${x - r * 0.5} ${y + r * 0.5}L${x - r * 1.8} ${y}L${x - r * 0.5} ${y - r * 0.5}Z" fill="${col}"/>`
-        : it.particle === 'NOTE'
-          ? `<g fill="${col}"><circle cx="${x}" cy="${y}" r="${r}"/><rect x="${x + r - 0.8}" y="${y - r * 3.2}" width="1.2" height="${r * 3.2}"/></g>`
-          : `<circle cx="${x}" cy="${y}" r="${r}" fill="${col}" opacity="${0.45 + i * 0.1}"/>`
-    })
-    .join('')
-  return `<svg class="ico-trail" viewBox="0 0 44 40" width="${size}" height="${size}" aria-hidden="true">${dots}</svg>`
+  const col = (i: number) => c[i % c.length]
+  const pts: Array<[number, number]> = [[7, 32], [14, 24], [21, 29], [27, 17], [33, 22], [38, 10]]
+  const each = (f: (x: number, y: number, r: number, i: number) => string) =>
+    pts.map(([x, y], i) => f(x, y, 1.4 + i * 0.4, i)).join('')
+  let body: string
+  switch (it.particle) {
+    case 'SNOWFLAKE':
+      body = each((x, y, r, i) => `<g stroke="${col(i)}" stroke-width="0.9" stroke-linecap="round"><path d="M${x} ${y - r * 1.4}V${y + r * 1.4}M${x - r * 1.2} ${y - r * 0.7}L${x + r * 1.2} ${y + r * 0.7}M${x - r * 1.2} ${y + r * 0.7}L${x + r * 1.2} ${y - r * 0.7}"/></g>`)
+      break
+    case 'CHERRY_LEAVES':
+      body = each((x, y, r, i) => `<rect x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}" rx="0.4" fill="${col(i)}" transform="rotate(${i * 27} ${x} ${y})" opacity="${0.6 + i * 0.07}"/>`)
+      break
+    case 'SMALL_FLAME':
+      body = each((x, y, r, i) => `<path d="M${x} ${y - r * 2.2}C${x + r * 1.4} ${y - r * 0.6} ${x + r} ${y + r} ${x} ${y + r}C${x - r} ${y + r} ${x - r * 1.4} ${y - r * 0.6} ${x} ${y - r * 2.2}Z" fill="${col(i)}"/><circle cx="${x}" cy="${y}" r="${r * 0.45}" fill="#fff3c4"/>`)
+      break
+    case 'HAPPY_VILLAGER':
+      body = each((x, y, r, i) => `<path d="M${x - r * 0.4} ${y - r * 1.6}h${r * 0.8}v${r * 1.2}h${r * 1.2}v${r * 0.8}h-${r * 1.2}v${r * 1.2}h-${r * 0.8}v-${r * 1.2}h-${r * 1.2}v-${r * 0.8}h${r * 1.2}z" fill="${col(i)}"/>`)
+      break
+    case 'DUST': {
+      // a swirl, like the helix it draws around you
+      const dots = Array.from({ length: 14 }, (_, k) => {
+        const t = k / 13
+        const x = 6 + t * 32 + Math.sin(t * Math.PI * 4) * 4
+        const y = 34 - t * 26 + Math.cos(t * Math.PI * 4) * 4
+        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(1.2 + t * 1.4).toFixed(2)}" fill="${col(k)}"/>`
+      })
+      body = dots.join('')
+      break
+    }
+    case 'NOTE':
+      body = each((x, y, r, i) => `<g fill="${col(i)}"><ellipse cx="${x}" cy="${y}" rx="${r * 1.1}" ry="${r * 0.8}" transform="rotate(-20 ${x} ${y})"/><rect x="${x + r * 0.8}" y="${y - r * 3.2}" width="1.1" height="${r * 3.2}"/><path d="M${x + r * 0.8 + 1.1} ${y - r * 3.2}q${r * 1.4} ${r * 0.6} ${r * 1.1} ${r * 1.6}" stroke="${col(i)}" stroke-width="1" fill="none"/></g>`)
+      break
+    case 'REVERSE_PORTAL':
+      body = each((x, y, r, i) => `<rect x="${x - r * 0.8}" y="${y - r * 0.8}" width="${r * 1.6}" height="${r * 1.6}" fill="${col(i)}"/><rect x="${x + r * 1.2}" y="${y - r * 2.2}" width="${r * 0.8}" height="${r * 0.8}" fill="${col(i + 1)}" opacity=".7"/>`)
+      break
+    case 'ENCHANT': {
+      const glyphs = ['M0 -3v6M-2 -1h4', 'M-2 -3h4l-4 6h4', 'M-2 3v-6l4 3-4 3', 'M0 -3l2 3-2 3-2-3z', 'M-2 -2h4M-2 2h4M0 -3v6', 'M-2 3l2-6 2 6']
+      body = each((x, y, r, i) => `<path d="${glyphs[i]}" transform="translate(${x} ${y}) scale(${(r / 2).toFixed(2)})" stroke="${col(i)}" stroke-width="${(2 / r).toFixed(2)}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`)
+      break
+    }
+    case 'END_ROD':
+      body = `<path d="M4 36L36 8" stroke="${col(1)}" stroke-width="1.2" stroke-linecap="round" opacity=".35"/>` +
+        each((x, y, r, i) => `<path d="M${x} ${y - r * 1.9}L${x + r * 0.45} ${y - r * 0.45}L${x + r * 1.9} ${y}L${x + r * 0.45} ${y + r * 0.45}L${x} ${y + r * 1.9}L${x - r * 0.45} ${y + r * 0.45}L${x - r * 1.9} ${y}L${x - r * 0.45} ${y - r * 0.45}Z" fill="${col(i)}"/>`)
+      break
+    default:
+      body = each((x, y, r, i) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${col(i)}" opacity="${0.45 + i * 0.1}"/>`)
+  }
+  return `<svg class="ico-trail" viewBox="0 0 44 40" width="${size}" height="${size}" aria-hidden="true">${body}</svg>`
 }
 
 function cardIcon(it: CatalogItem, size: number): string {
@@ -235,5 +271,5 @@ export function myCard(name: string, uuid: string): CardData {
       best = it.rarity
     }
   }
-  return { name, uuid, equipped: me?.equipped ?? {}, items: me ? Object.keys(me.owned).length : undefined, best, you: true }
+  return { name, uuid, equipped: me?.equipped ?? {}, items: me ? Object.keys(me.owned).filter((id) => itemById(id)).length : undefined, best, you: true }
 }
