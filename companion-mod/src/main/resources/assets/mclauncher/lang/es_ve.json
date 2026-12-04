@@ -18,5 +18,6 @@
   "mclauncher.countdown.m": "%s min",
   "mclauncher.packs.title": "Paquetes de recursos",
   "mclauncher.packs.none": "Aún no hay paquetes permitidos. McLauncher los añade al pulsar Jugar.",
-  "mclauncher.packs.note": "Solo los paquetes que permite La Gran Serie. McLauncher los instala. Añadir o cambiar archivos de paquetes pausa tu cuenta."
+  "mclauncher.packs.note": "Solo los paquetes que permite La Gran Serie. McLauncher los instala. Añadir o cambiar archivos de paquetes pausa tu cuenta.",
+  "mclauncher.options.next_song": "Siguiente canción"
 }

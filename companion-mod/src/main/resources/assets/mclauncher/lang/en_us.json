@@ -18,5 +18,6 @@
   "mclauncher.countdown.m": "%s min",
   "mclauncher.packs.title": "Resource Packs",
   "mclauncher.packs.none": "No allowed packs yet. McLauncher adds them when you press Play.",
-  "mclauncher.packs.note": "Only packs La Gran Serie allows. McLauncher installs them. Adding or changing pack files pauses your account."
+  "mclauncher.packs.note": "Only packs La Gran Serie allows. McLauncher installs them. Adding or changing pack files pauses your account.",
+  "mclauncher.options.next_song": "Next song"
 }

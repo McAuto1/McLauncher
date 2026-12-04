@@ -5,7 +5,9 @@
   "client": [
     "AvatarRendererMixin",
     "GuiMixin",
+    "MusicManagerAccessor",
     "PlayerTabOverlayMixin",
+    "SoundOptionsScreenMixin",
     "SplashManagerMixin",
     "TitleScreenMixin"
   ],
