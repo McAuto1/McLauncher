@@ -17,9 +17,14 @@ const restart = !process.argv.includes('--no-restart')
 
 async function apiKey() {
   if (process.env.TICK_API_KEY) return process.env.TICK_API_KEY.trim()
-  try {
-    return (await readFile(join(here, '.tick-api-key'), 'utf8')).trim()
-  } catch {
+  // Windows often saves it as .tick-api-key.txt: both work.
+  for (const name of ['.tick-api-key', '.tick-api-key.txt']) {
+    try {
+      const key = (await readFile(join(here, name), 'utf8')).trim()
+      if (key) return key
+    } catch { /* try the next name */ }
+  }
+  {
     console.error('No API key. Make one on tickhosting.com (Account → API Credentials) and save it in server-tick/.tick-api-key')
     process.exit(1)
   }
@@ -71,6 +76,7 @@ const state = (await api('GET', '/resources')).attributes.current_state
 if (!restart) console.log(`Not restarting (server is ${state}).`)
 else if (state === 'running' || state === 'starting') {
   await api('POST', '/power', { signal: 'restart' })
-  console.log('Restarting the server.')
+  // On TickHosting's free plan the server then hibernates; the first player who joins wakes it with the new jar.
+  console.log('Restarting the server. If it hibernates, joining wakes it with the new plugin.')
 } else console.log(`Server is ${state}: the new plugin loads next time it starts.`)
 console.log('Done.')
