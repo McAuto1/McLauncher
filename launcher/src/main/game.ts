@@ -8,7 +8,7 @@ import { ensureJava, javaComponent } from './java'
 import { addModsArg, clearManaged, getManifest, guardFolders, installPacks, packDir, syncPack } from './modpack'
 import { clearTicket, sanitizeOptions, writeAdvent, writeLook, writeServer, writeSplashes, writeTicket } from './ticket'
 import { ApiError, apiMe, apiPing, apiReport, apiTicket } from './api'
-import { getJson } from './net'
+import { getFreshJson, getJson } from './net'
 
 export const rootDir = () => join(app.getPath('appData'), '.mclauncher')
 
@@ -106,7 +106,7 @@ export async function launch(
 
   await writeServer(gameDir, CONFIG.serverName, `${CONFIG.serverAddress}:${CONFIG.serverPort}`)
   try {
-    const content = await getJson<Partial<Content>>(CONFIG.contentUrl)
+    const content = await getFreshJson<Partial<Content>>(CONFIG.contentUrl)
     if (Array.isArray(content.splashes) && content.splashes.length) await writeSplashes(gameDir, content.splashes)
   } catch { /* keep last time's phrases (or the mod's own) */ }
   try {

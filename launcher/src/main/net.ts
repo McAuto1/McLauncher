@@ -8,6 +8,25 @@ export async function getJson<T>(url: string, timeoutMs = 30000): Promise<T> {
   return (await res.json()) as T
 }
 
+/**
+ * A JSON file from this repo on GitHub, as fresh as possible. raw.githubusercontent.com keeps old copies for
+ * 5 minutes after a push (and ignores ?t=...), so ask GitHub's API first (cached 1 minute), then fall back to raw.
+ */
+export async function getFreshJson<T>(url: string, timeoutMs = 30000): Promise<T> {
+  const m = url.match(/^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/)
+  if (m) {
+    const [, owner, repo, ref, path] = m
+    try {
+      const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${path}?ref=${encodeURIComponent(ref)}`, {
+        headers: { 'User-Agent': 'McLauncher', Accept: 'application/vnd.github.raw+json' },
+        signal: AbortSignal.timeout(10000)
+      })
+      if (res.ok) return (await res.json()) as T
+    } catch { /* rate limit or offline: use raw */ }
+  }
+  return getJson<T>(url, timeoutMs)
+}
+
 export async function sha1File(path: string): Promise<string | null> {
   try {
     return createHash('sha1').update(await readFile(path)).digest('hex')

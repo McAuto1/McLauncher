@@ -1,7 +1,7 @@
 import { join, relative, sep, basename, delimiter } from 'node:path'
 import { readdir, rm, mkdir, readFile, writeFile, copyFile } from 'node:fs/promises'
 import { watch, type FSWatcher } from 'node:fs'
-import { download, getJson, sha1File } from './net'
+import { download, getFreshJson, sha1File } from './net'
 
 /** url is relative to the manifest, or a full address (resource packs come from their creator's official page). */
 export interface ModpackFile { path: string; url: string; sha1: string; name?: string }
@@ -41,7 +41,7 @@ async function walk(dir: string): Promise<string[]> {
 const norm = (p: string) => p.split(sep).join('/')
 
 export async function getManifest(manifestUrl: string): Promise<Manifest> {
-  return getJson<Manifest>(manifestUrl)
+  return getFreshJson<Manifest>(manifestUrl)
 }
 
 /** The last manifest McLauncher used, for the Mods tab when GitHub can't be reached. */

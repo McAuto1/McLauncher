@@ -9,7 +9,7 @@ import { DEFAULT_CONTENT } from '../shared/defaultContent'
 import { login, logout, restore } from './auth'
 import { launch, refreshAdvent, rootDir, Tampered } from './game'
 import { pingServer } from './status'
-import { getJson, sha1File } from './net'
+import { getFreshJson, getJson, sha1File } from './net'
 import { clearManaged, getManifest, installPacks, lastManifest, packDir, syncPack, type Manifest } from './modpack'
 import { sanitizeOptions } from './ticket'
 import { apiEquip, apiGive, apiGrant, apiMe, apiOpen, apiPaused, apiPing, apiPlayers, apiReport, apiSecret, apiUnpause, forgetApiSession } from './api'
@@ -124,7 +124,7 @@ ipcMain.handle('account:logout', () => {
 ipcMain.handle('server:status', () => pingServer(CONFIG.serverAddress, CONFIG.serverPort))
 
 ipcMain.handle('content', async (): Promise<Content> => {
-  try { return { ...DEFAULT_CONTENT, ...(await getJson<Partial<Content>>(CONFIG.contentUrl)) } } catch { return DEFAULT_CONTENT }
+  try { return { ...DEFAULT_CONTENT, ...(await getFreshJson<Partial<Content>>(CONFIG.contentUrl)) } } catch { return DEFAULT_CONTENT }
 })
 
 const KNOWN_MODS: Record<string, string> = { 'fabric-api': 'Fabric API', 'mclauncher-companion': 'McLauncher Companion', 'sodium-fabric': 'Sodium', 'lithium-fabric': 'Lithium' }

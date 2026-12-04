@@ -86,8 +86,10 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 		getServer().getPluginManager().registerEvents(this, this);
 		getServer().getScheduler().runTaskTimer(this, this::trails, 20L, 2L);
 		// Pick up a new modpack manifest or item catalog from GitHub without a restart (same pace as McLauncher).
-		long tenMinutes = 20L * 60 * 10;
-		getServer().getScheduler().runTaskTimerAsynchronously(this, this::fetchRemote, tenMinutes, tenMinutes);
+		long tenMinutes = 20L * 60 * 10, twoMinutes = 20L * 60 * 2;
+		getServer().getScheduler().runTaskTimerAsynchronously(this, this::fetchCatalog, tenMinutes, tenMinutes);
+		// The mod list more often, so a mod update pushed to GitHub counts within a couple of minutes.
+		getServer().getScheduler().runTaskTimerAsynchronously(this, this::fetchManifest, twoMinutes, twoMinutes);
 		if ("change-me-to-a-long-random-string".equals(getConfig().getString("ticket-secret"))) {
 			getLogger().warning("ticket-secret is still the default. Set your own long random secret in config.yml.");
 		}
@@ -173,21 +175,46 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 		return r.body();
 	}
 
+	/**
+	 * A file from this repo on GitHub, as fresh as possible: raw.githubusercontent.com serves old copies for
+	 * 5 minutes after a push, GitHub's API only 1 minute. Falls back to the raw address (rate limit, outage).
+	 */
+	private String getFresh(String url) throws IOException, InterruptedException {
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("^https://raw\\.githubusercontent\\.com/([^/]+)/([^/]+)/([^/]+)/(.+)$").matcher(url);
+		if (m.matches()) {
+			try {
+				String api = "https://api.github.com/repos/" + m.group(1) + "/" + m.group(2) + "/contents/" + m.group(4) + "?ref=" + m.group(3);
+				HttpResponse<String> r = http.send(HttpRequest.newBuilder(URI.create(api)).timeout(Duration.ofSeconds(10))
+					.header("Accept", "application/vnd.github.raw+json").header("User-Agent", "McLauncherGuard").GET().build(),
+					HttpResponse.BodyHandlers.ofString());
+				if (r.statusCode() == 200) return r.body();
+			} catch (IOException e) { /* use raw */ }
+		}
+		return get(url);
+	}
+
 	/** Pulls the modpack manifest (for jar hashes) and the cosmetics catalog from GitHub. */
 	private void fetchRemote() {
+		fetchManifest();
+		fetchCatalog();
+	}
+
+	private void fetchManifest() {
 		String manifestUrl = getConfig().getString("manifest-url", "");
-		if (!manifestUrl.isBlank()) {
-			try {
-				Set<String> fresh = Set.copyOf(TicketVerifier.jarHashes(get(manifestUrl)));
-				if (!fresh.equals(jarHashes)) {
-					if (!jarHashes.isEmpty()) previousJarHashes = jarHashes;
-					jarHashes = fresh;
-				}
-				getLogger().info("Modpack manifest loaded: " + jarHashes.size() + " allowed mod and pack files.");
-			} catch (Exception e) {
-				getLogger().warning("Couldn't load the modpack manifest (" + e.getMessage() + "). Mod files are only checked by id until it loads.");
-			}
+		if (manifestUrl.isBlank()) return;
+		try {
+			Set<String> fresh = Set.copyOf(TicketVerifier.jarHashes(getFresh(manifestUrl)));
+			if (fresh.equals(jarHashes)) return;
+			// The last list stays allowed too, so players who haven't pressed Play since the update aren't kicked.
+			if (!jarHashes.isEmpty()) previousJarHashes = jarHashes;
+			jarHashes = fresh;
+			getLogger().info("Modpack manifest loaded: " + jarHashes.size() + " allowed mod and pack files.");
+		} catch (Exception e) {
+			getLogger().warning("Couldn't load the modpack manifest (" + e.getMessage() + "). Mod files are only checked by id until it loads.");
 		}
+	}
+
+	private void fetchCatalog() {
 		String base = getConfig().getString("cosmetics-url", "");
 		if (!base.isBlank()) {
 			try {
