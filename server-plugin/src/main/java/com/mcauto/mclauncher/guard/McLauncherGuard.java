@@ -15,6 +15,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerKickEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.plugin.messaging.PluginMessageListener;
@@ -50,6 +51,8 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 	private final Set<UUID> verified = ConcurrentHashMap.newKeySet();
 	/** Players banned on the admin website (clean uuids), from McLauncher's API. */
 	private final Set<String> banned = ConcurrentHashMap.newKeySet();
+	/** Players this plugin is kicking right now: nobody sees them leave. */
+	private final Set<UUID> kicking = ConcurrentHashMap.newKeySet();
 	private final Map<UUID, Location> lastPos = new HashMap<>();
 	private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).followRedirects(HttpClient.Redirect.NORMAL).build();
 
@@ -255,6 +258,7 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 	);
 
 	private void kick(Player p, String key, String detail) {
+		kicking.add(p.getUniqueId());
 		String code = KICK_CODES.get(key);
 		if (code != null && getConfig().getBoolean("hide-kick-reasons", true)) {
 			getLogger().info(p.getName() + " kicked " + code + " (" + key + (detail.isEmpty() ? "" : ": " + detail) + ")");
@@ -293,7 +297,14 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 	}
 
 	@EventHandler
+	public void onKick(PlayerKickEvent e) {
+		if (kicking.contains(e.getPlayer().getUniqueId())) e.leaveMessage(net.kyori.adventure.text.Component.empty());
+	}
+
+	@EventHandler
 	public void onQuit(PlayerQuitEvent e) {
+		// Kicked by this plugin, or never got past the McLauncher check: no "left the game" in the chat.
+		if (kicking.remove(e.getPlayer().getUniqueId()) || !verified.contains(e.getPlayer().getUniqueId())) e.quitMessage(null);
 		verified.remove(e.getPlayer().getUniqueId());
 		lastPos.remove(e.getPlayer().getUniqueId());
 		Store.PlayerData d = store.find(e.getPlayer().getUniqueId().toString());
