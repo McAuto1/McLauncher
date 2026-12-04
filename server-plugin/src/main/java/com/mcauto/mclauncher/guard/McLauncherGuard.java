@@ -48,6 +48,8 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 	public static final String COSMETICS = "mclauncher:cosmetics";
 
 	private final Set<UUID> verified = ConcurrentHashMap.newKeySet();
+	/** Players banned on the admin website (clean uuids), from McLauncher's API. */
+	private final Set<String> banned = ConcurrentHashMap.newKeySet();
 	private final Map<UUID, Location> lastPos = new HashMap<>();
 	private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).followRedirects(HttpClient.Redirect.NORMAL).build();
 
@@ -284,6 +286,10 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 		player.getScheduler().run(this, task -> {
 			String detail = String.join(", ", result.bad());
 			Store.PlayerData d = data(player);
+			if (banned.contains(d.uuid)) {
+				kick(player, "banned", "");
+				return;
+			}
 			if (d.paused != null) {
 				kick(player, "paused", d.paused);
 				return;
@@ -352,9 +358,11 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 			if (api.endsWith("/")) api = api.substring(0, api.length() - 1);
 			JsonObject root = JsonParser.parseString(get(api + "/api/players")).getAsJsonObject();
 			List<String> changed = new ArrayList<>();
+			Set<String> nowBanned = new HashSet<>();
 			for (JsonElement e : root.getAsJsonArray("players")) {
 				JsonObject o = e.getAsJsonObject();
 				String uuid = Store.clean(o.get("uuid").getAsString());
+				if (o.has("banned") && o.get("banned").isJsonPrimitive() && o.get("banned").getAsBoolean()) nowBanned.add(uuid);
 				if (!online.contains(uuid)) continue;
 				Map<String, String> eq = new LinkedHashMap<>();
 				JsonObject src = o.has("equipped") && o.get("equipped").isJsonObject() ? o.getAsJsonObject("equipped") : new JsonObject();
@@ -367,7 +375,17 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 				store.save(d);
 				changed.add(uuid);
 			}
+			banned.retainAll(nowBanned);
+			banned.addAll(nowBanned);
 			if (!changed.isEmpty()) getServer().getScheduler().runTask(this, () -> changed.forEach(this::refresh));
+			// Banned on the admin website while playing: out they go.
+			if (online.stream().anyMatch(nowBanned::contains)) getServer().getScheduler().runTask(this, () -> {
+				for (Player p : getServer().getOnlinePlayers()) {
+					if (!banned.contains(Store.clean(p.getUniqueId().toString()))) continue;
+					getLogger().info(p.getName() + " is banned, kicking.");
+					kick(p, "banned", "");
+				}
+			});
 			syncWarned = false;
 		} catch (Exception e) {
 			if (!syncWarned) getLogger().warning("Couldn't read what players wear from McLauncher (" + e.getMessage() + "). Trying again soon.");

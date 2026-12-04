@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>McLauncher admin</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://mc-heads.net data:; connect-src https://clyucqcuhfajuomuefoh.supabase.co; form-action 'none'; base-uri 'none'; frame-ancestors 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://mc-heads.net https://raw.githubusercontent.com data:; connect-src https://clyucqcuhfajuomuefoh.supabase.co https://raw.githubusercontent.com; form-action 'none'; base-uri 'none'; frame-ancestors 'none'">
 <style>
   :root {
     --night: #0a1328; --panel: #111d3a; --panel-2: #172648; --line: #24375f; --text: #eef3ff; --text-2: #b8c6e3; --text-3: #7f92b8;
@@ -14,18 +14,23 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; background: radial-gradient(1200px 600px at 20% -10%, #1b2f5c 0%, transparent 60%), var(--night); color: var(--text); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
-  button, input { font: inherit; color: inherit; }
+  button, input, select { font: inherit; color: inherit; }
   button { cursor: pointer; border: 0; background: none; }
   :focus-visible { outline: 2px solid var(--lantern); outline-offset: 2px; }
-  .wrap { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; }
   h1 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
+  h2 { margin: 0; font-size: 18px; }
+  h3 { margin: 0; font-size: 14px; color: var(--text-2); }
   .muted { color: var(--text-3); }
   .btn { padding: 8px 14px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); font-weight: 600; }
   .btn:hover { border-color: #3a5288; }
   .btn.gold { background: var(--lantern); color: #2a1a00; border-color: transparent; }
+  .btn.red { background: #5a1e22; border-color: #7a2a2f; color: #ffd6d4; }
+  .btn.red:hover { border-color: #b2454b; }
   .btn.sm { padding: 4px 10px; font-size: 13px; }
   .btn:disabled { opacity: 0.5; cursor: default; }
   .input { width: 100%; padding: 10px 12px; border-radius: 8px; background: #0c1630; border: 1px solid var(--line); }
+  select.input { padding: 6px 8px; width: auto; max-width: 100%; }
 
   /* sign-in */
   .login { max-width: 360px; margin: 14vh auto 0; padding: 28px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 30px 60px -30px #000; }
@@ -36,6 +41,7 @@
 
   /* list */
   header.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+  header.top .right { display: flex; gap: 8px; }
   .tools { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
   .tools .input { flex: 1 1 220px; width: auto; }
   .add { display: flex; gap: 8px; flex: 1 1 300px; }
@@ -43,7 +49,8 @@
   th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
   th { font-size: 12px; color: var(--text-3); font-weight: 700; background: #0e1932; }
   tr:last-child td { border-bottom: 0; }
-  .who { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+  tr.banned td { background: rgb(224 82 79 / 0.06); }
+  .who { display: flex; align-items: center; gap: 10px; font-weight: 700; flex-wrap: wrap; }
   .who img { width: 28px; height: 28px; border-radius: 6px; image-rendering: pixelated; }
   .tag { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 800; line-height: 18px; }
   .tag.test { background: rgb(255 196 92 / 0.16); color: var(--lantern); }
@@ -55,24 +62,62 @@
   .switch[aria-checked="true"] { background: var(--pine); }
   .switch[aria-checked="true"]::after { transform: translateX(18px); background: #fff; }
   .switch:disabled { opacity: .4; cursor: default; }
-  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 10px 16px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); box-shadow: 0 10px 30px -10px #000; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 10px 16px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); box-shadow: 0 10px 30px -10px #000; z-index: 10; }
+
+  /* dialogs */
+  dialog { width: min(860px, calc(100vw - 24px)); max-height: calc(100vh - 40px); padding: 0; border-radius: 14px; background: var(--panel); color: var(--text); border: 1px solid var(--line); box-shadow: 0 40px 80px -30px #000; }
+  dialog.small { width: min(440px, calc(100vw - 24px)); }
+  dialog::backdrop { background: rgb(4 8 20 / 0.7); }
+  .dlg { display: flex; flex-direction: column; max-height: calc(100vh - 42px); }
+  .dlg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .dlg-body { padding: 16px 20px; overflow: auto; }
+  .dlg-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--line); }
+  .dlg-body .field { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+
+  /* item editor */
+  .group { margin-bottom: 20px; }
+  .group-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+  .group-head .wear { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-3); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: #0d1833; border: 1px solid var(--line); cursor: pointer; user-select: none; }
+  .item:hover { border-color: #3a5288; }
+  .item:has(input:checked) { background: #16274d; border-color: var(--rc, #4d6aa8); }
+  .item input { margin: 0; accent-color: var(--lantern); }
+  .item .nm { display: grid; line-height: 1.25; min-width: 0; }
+  .item .nm b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .nm small { font-size: 11px; font-weight: 700; color: var(--rc); }
+  .item .nm small.worn { color: var(--lantern); }
+  .sw { flex: none; width: 22px; height: 30px; border-radius: 4px; background: #24375f; }
+  .sw.cape { width: 20px; height: 32px; border-radius: 2px; image-rendering: pixelated; background-size: 128px 64px; background-position: -2px -2px; }
+  .sw.dot { width: 22px; height: 22px; border-radius: 50%; }
+  .sw.card { width: 30px; height: 20px; border-radius: 4px; }
+  .sw.hat { display: grid; place-items: center; font-size: 18px; background: #2a1f14; }
+  .log { width: 100%; border: 0; border-radius: 0; }
+  .log td { font-size: 13px; }
   @media (max-width: 720px) { th:nth-child(3), td:nth-child(3), th:nth-child(4), td:nth-child(4) { display: none; } }
 </style>
 </head>
 <body>
 <main class="wrap" id="app"></main>
+<dialog id="dlg"></dialog>
 <div class="toast" id="toast" role="status" hidden></div>
 <script>
   // McLauncher admin website. Signs in against Supabase (site_login) and calls site_* functions.
   // The publishable key is public on purpose: the functions check the session token themselves.
   const URL_ = 'https://clyucqcuhfajuomuefoh.supabase.co/rest/v1/rpc/'
   const KEY = 'sb_publishable_AwIJjLilUMJRtfxJVS5a5Q_f5Lt78_H'
+  // The same item list McLauncher and the server use.
+  const CATALOG = 'https://raw.githubusercontent.com/McAuto1/McLauncher/main/modpack/cosmetics/'
+  const TYPES = [['cape', 'Capes'], ['hat', 'Hats'], ['name', 'Name colors'], ['trail', 'Trails'], ['card', 'Profile cards']]
   const app = document.getElementById('app')
+  const dlg = document.getElementById('dlg')
   let token = sessionStorage.getItem('mcl.admin') || ''
   let people = []
   let query = ''
+  let catalog = null
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+  const isUuid = (u) => /^[0-9a-f]{32}$/.test(u || '')
   const ago = (sec) => {
     if (!sec) return 'Never'
     const m = Math.round((Date.now() / 1000 - sec) / 60)
@@ -98,10 +143,18 @@
     const data = await res.json().catch(() => null)
     if (!res.ok) {
       const msg = data?.message || `Error ${res.status}`
-      if (/Signed out/.test(msg)) { token = ''; sessionStorage.removeItem('mcl.admin'); renderLogin(msg) }
+      if (/Signed out/.test(msg)) { token = ''; sessionStorage.removeItem('mcl.admin'); if (dlg.open) dlg.close(); renderLogin(msg) }
       throw new Error(msg)
     }
     return data
+  }
+
+  async function loadCatalog() {
+    if (catalog) return catalog
+    const res = await fetch(CATALOG + 'catalog.json', { cache: 'no-store' })
+    if (!res.ok) throw new Error('Couldn’t load the item list')
+    catalog = await res.json()
+    return catalog
   }
 
   function renderLogin(error = '') {
@@ -135,36 +188,43 @@
     renderList()
   }
 
-  function row(p) {
+  function row(p, i) {
     const muted = p.mutedUntil && Date.parse(p.mutedUntil) > Date.now()
-    return `<tr>
+    const forever = p.mutedUntil === 'infinity'
+    const known = isUuid(p.uuid)
+    return `<tr class="${p.banned ? 'banned' : ''}">
       <td><span class="who"><img src="https://mc-heads.net/avatar/${encodeURIComponent(p.test ? p.name : p.uuid || p.name)}/28" alt="">
         ${esc(p.name)} ${p.test ? '<span class="tag test">Test</span>' : ''} ${p.admin ? '<span class="tag admin">Admin</span>' : ''}
-        ${p.paused ? `<span class="tag bad" title="${esc(p.paused)}">Paused</span>` : ''} ${muted ? '<span class="tag bad">Muted</span>' : ''}</span></td>
+        ${p.banned ? `<span class="tag bad" title="${esc(p.banned)}">Banned</span>` : ''}
+        ${p.paused ? `<span class="tag bad" title="${esc(p.paused)}">Paused</span>` : ''} ${muted && !forever ? '<span class="tag bad">Muted</span>' : ''}</span></td>
       <td><button class="switch" role="switch" aria-checked="${!!p.admin}" aria-label="Admin: ${esc(p.name)}" data-admin="${esc(p.name)}" ${p.test ? 'disabled title="Test profiles can’t be admins"' : ''}></button></td>
       <td class="muted">${p.items} items</td>
       <td class="muted">${ago(p.lastSeen)}</td>
       <td><div class="actions">
-        ${p.chatId ? (muted
+        ${known && !p.test ? `<button class="btn sm" data-items="${i}">Items</button>` : ''}
+        ${p.chatId && !p.banned ? (muted
           ? `<button class="btn sm" data-mute="${p.chatId}" data-min="0">Unmute</button>`
           : `<button class="btn sm" data-mute="${p.chatId}" data-min="60">Mute 1 h</button><button class="btn sm" data-mute="${p.chatId}" data-min="1440">Mute 1 day</button>`) : ''}
         ${p.paused ? `<button class="btn sm" data-unpause="${esc(p.uuid)}">Unpause</button>` : ''}
+        ${known && !p.test ? (p.banned
+          ? `<button class="btn sm" data-unban="${i}">Unban</button>`
+          : `<button class="btn sm red" data-ban="${i}">Ban</button>`) : ''}
       </div></td>
     </tr>`
   }
 
   function renderList() {
     const q = query.toLowerCase()
-    const list = people.filter((p) => !q || p.name.toLowerCase().includes(q))
-    app.innerHTML = `<header class="top"><div><h1>McLauncher admin</h1><p class="muted">${people.filter((p) => !p.test).length} players, ${people.filter((p) => p.admin).length} admins</p></div>
-        <button class="btn" id="out">Sign out</button></header>
+    const list = people.map((p, i) => [p, i]).filter(([p]) => !q || p.name.toLowerCase().includes(q))
+    app.innerHTML = `<header class="top"><div><h1>McLauncher admin</h1><p class="muted">${people.filter((p) => !p.test).length} players, ${people.filter((p) => p.admin).length} admins, ${people.filter((p) => p.banned).length} banned</p></div>
+        <div class="right"><button class="btn" id="log">Admin log</button><button class="btn" id="out">Sign out</button></div></header>
       <div class="tools">
         <input class="input" id="q" placeholder="Find a player" value="${esc(query)}" autocomplete="off">
         <form class="add" id="add"><input class="input" id="newAdmin" placeholder="Minecraft name" maxlength="16" pattern="[A-Za-z0-9_]{1,16}" required><button class="btn gold">Make admin</button></form>
       </div>
       <table><thead><tr><th>Player</th><th>Admin</th><th>Items</th><th>Last seen</th><th></th></tr></thead>
-      <tbody>${list.map(row).join('') || '<tr><td colspan="5" class="muted">Nobody matches.</td></tr>'}</tbody></table>
-      <p class="muted" style="margin-top:14px;font-size:13px">Admins post in #news and can give cases and items. A change counts right away, and in the chat after their next sign-in.</p>`
+      <tbody>${list.map(([p, i]) => row(p, i)).join('') || '<tr><td colspan="5" class="muted">Nobody matches.</td></tr>'}</tbody></table>
+      <p class="muted" style="margin-top:14px;font-size:13px">Admins post in #news and can give cases and items. A change counts right away, and in the chat after their next sign-in. Item changes reach the Minecraft server within 20 seconds.</p>`
     const q2 = document.getElementById('q')
     q2.oninput = () => { query = q2.value; const pos = q2.selectionStart; renderList(); const again = document.getElementById('q'); again.focus(); again.setSelectionRange(pos, pos) }
     document.getElementById('out').onclick = async () => {
@@ -173,6 +233,7 @@
       sessionStorage.removeItem('mcl.admin')
       renderLogin()
     }
+    document.getElementById('log').onclick = () => openLog()
     document.getElementById('add').onsubmit = (e) => {
       e.preventDefault()
       const name = document.getElementById('newAdmin').value.trim()
@@ -189,6 +250,13 @@
     }))
     app.querySelectorAll('[data-unpause]').forEach((b) => (b.onclick = () =>
       act(() => rpc('site_unpause', { p_token: token, p_uuid: b.dataset.unpause }), 'Unpaused. They can play again.')))
+    app.querySelectorAll('[data-items]').forEach((b) => (b.onclick = () => openItems(people[b.dataset.items])))
+    app.querySelectorAll('[data-ban]').forEach((b) => (b.onclick = () => openBan(people[b.dataset.ban])))
+    app.querySelectorAll('[data-unban]').forEach((b) => (b.onclick = () => {
+      const p = people[b.dataset.unban]
+      if (!confirm(`Unban ${p.name}? They can join the server and write in the chat again.`)) return
+      act(() => rpc('site_ban', { p_token: token, p_uuid: p.uuid, p_name: p.name, p_reason: null }), `${p.name} is unbanned.`)
+    }))
   }
 
   async function act(fn, done) {
@@ -199,6 +267,130 @@
     } catch (e) {
       toast(e.message)
     }
+  }
+
+  // ---------------------------------------------------------------- items
+
+  const label = (it) => it.name?.en || it.id
+  function swatch(it) {
+    const c = it.card?.colors || it.colors || []
+    if (it.type === 'cape' && it.texture) return `<span class="sw cape" style="background-image:url('${CATALOG}${esc(it.texture)}')"></span>`
+    if (it.type === 'hat') return '<span class="sw hat" aria-hidden="true">🦌</span>'
+    if (it.type === 'card') return `<span class="sw card" style="background:linear-gradient(90deg,${esc(c[0] || '#1c3160')},${esc(c[1] || c[0] || '#2a4478')})"></span>`
+    if (c.length) return `<span class="sw dot" style="background:${c.length > 1 ? `linear-gradient(135deg,${c.map(esc).join(',')})` : esc(c[0])}"></span>`
+    return '<span class="sw dot"></span>'
+  }
+
+  async function openItems(p) {
+    let cat, cur
+    try {
+      ;[cat, cur] = await Promise.all([loadCatalog(), rpc('site_items', { p_token: token, p_uuid: p.uuid })])
+    } catch (e) { return toast(e.message) }
+    const rarity = Object.fromEntries(cat.rarities.map((r, i) => [r.id, { ...r, i }]))
+    const items = cat.items.filter((it) => TYPES.some(([t]) => t === it.type))
+    const owned = new Set(Object.keys(cur.owned || {}).filter((id) => items.some((it) => it.id === id)))
+    const worn = { ...(cur.equipped || {}) }
+
+    const draw = () => {
+      const body = TYPES.map(([type, title]) => {
+        const list = items.filter((it) => it.type === type).sort((a, b) => (rarity[a.rarity]?.i ?? 9) - (rarity[b.rarity]?.i ?? 9))
+        if (!list.length) return ''
+        const mine = list.filter((it) => owned.has(it.id))
+        return `<section class="group">
+          <div class="group-head"><h3>${title} <span class="muted">${mine.length}/${list.length}</span></h3>
+            <label class="wear">Wearing
+              <select class="input" data-slot="${type}"><option value="">Nothing</option>
+                ${mine.map((it) => `<option value="${esc(it.id)}" ${worn[type] === it.id ? 'selected' : ''}>${esc(label(it))}</option>`).join('')}
+              </select></label></div>
+          <div class="grid">${list.map((it) => `<label class="item" style="--rc:${esc(rarity[it.rarity]?.color || '#4d6aa8')}">
+              <input type="checkbox" data-id="${esc(it.id)}" ${owned.has(it.id) ? 'checked' : ''}>${swatch(it)}
+              <span class="nm"><b title="${esc(label(it))}">${esc(label(it))}</b>
+                <small class="${worn[type] === it.id ? 'worn' : ''}">${worn[type] === it.id ? 'Wearing' : esc(rarity[it.rarity]?.name?.en || it.rarity)}${it.enabled === false ? ' · off' : ''}</small></span>
+            </label>`).join('')}</div>
+        </section>`
+      }).join('')
+      dlg.className = ''
+      dlg.innerHTML = `<div class="dlg">
+        <div class="dlg-head"><div><h2>${esc(p.name)}’s items</h2><p class="muted" style="margin:0;font-size:13px">${owned.size} of ${items.length} items</p></div>
+          <div class="actions"><button class="btn sm" id="all">Give all</button><button class="btn sm" id="none">Remove all</button></div></div>
+        <div class="dlg-body">${body}</div>
+        <div class="dlg-foot"><button class="btn" id="cancel">Cancel</button><button class="btn gold" id="save">Save</button></div>
+      </div>`
+      dlg.querySelectorAll('[data-id]').forEach((c) => (c.onchange = () => {
+        const it = items.find((x) => x.id === c.dataset.id)
+        if (c.checked) owned.add(it.id)
+        else { owned.delete(it.id); if (worn[it.type] === it.id) delete worn[it.type] }
+        keepScroll(draw)
+      }))
+      dlg.querySelectorAll('[data-slot]').forEach((s) => (s.onchange = () => {
+        if (s.value) worn[s.dataset.slot] = s.value
+        else delete worn[s.dataset.slot]
+        keepScroll(draw)
+      }))
+      dlg.querySelector('#all').onclick = () => { items.forEach((it) => owned.add(it.id)); keepScroll(draw) }
+      dlg.querySelector('#none').onclick = () => { owned.clear(); for (const k in worn) delete worn[k]; keepScroll(draw) }
+      dlg.querySelector('#cancel').onclick = () => dlg.close()
+      dlg.querySelector('#save').onclick = async (e) => {
+        e.target.disabled = true
+        const eq = Object.fromEntries(Object.entries(worn).filter(([, id]) => owned.has(id)))
+        try {
+          await rpc('site_set_items', { p_token: token, p_uuid: p.uuid, p_name: p.name, p_owned: [...owned], p_equipped: eq })
+          dlg.close()
+          toast(`Saved ${p.name}’s items.`)
+          await load()
+        } catch (err) { e.target.disabled = false; toast(err.message) }
+      }
+    }
+    draw()
+    if (!dlg.open) dlg.showModal()
+  }
+  function keepScroll(fn) {
+    const y = dlg.querySelector('.dlg-body')?.scrollTop ?? 0
+    fn()
+    const b = dlg.querySelector('.dlg-body')
+    if (b) b.scrollTop = y
+  }
+
+  // ---------------------------------------------------------------- ban
+
+  function openBan(p) {
+    dlg.className = 'small'
+    dlg.innerHTML = `<form class="dlg" id="banForm">
+      <div class="dlg-head"><h2>Ban ${esc(p.name)}</h2></div>
+      <div class="dlg-body">
+        <p style="margin-top:0">They can’t join the server (kicked if online, within 20 seconds), can’t get a join ticket in McLauncher, and can’t write in the chat. You can unban them later.</p>
+        <label class="field">Reason (they see it)<input class="input" id="reason" maxlength="200" required placeholder="Griefing spawn"></label>
+      </div>
+      <div class="dlg-foot"><button type="button" class="btn" id="cancel">Cancel</button><button class="btn red" id="go">Ban ${esc(p.name)}</button></div>
+    </form>`
+    dlg.querySelector('#cancel').onclick = () => dlg.close()
+    dlg.querySelector('#banForm').onsubmit = async (e) => {
+      e.preventDefault()
+      const reason = dlg.querySelector('#reason').value.trim()
+      if (!reason) return
+      dlg.querySelector('#go').disabled = true
+      dlg.close()
+      await act(() => rpc('site_ban', { p_token: token, p_uuid: p.uuid, p_name: p.name, p_reason: reason }), `${p.name} is banned.`)
+    }
+    dlg.showModal()
+    dlg.querySelector('#reason').focus()
+  }
+
+  // ---------------------------------------------------------------- log
+
+  async function openLog() {
+    let log
+    try { log = await rpc('site_log', { p_token: token }) } catch (e) { return toast(e.message) }
+    dlg.className = ''
+    dlg.innerHTML = `<div class="dlg">
+      <div class="dlg-head"><h2>Admin log</h2><span class="muted" style="font-size:13px">Last 100 things done on this website</span></div>
+      <div class="dlg-body" style="padding:0"><table class="log"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Player</th></tr></thead><tbody>
+        ${log.map((l) => `<tr><td class="muted">${esc(new Date(l.at).toLocaleString())}</td><td>${esc(l.who)}</td><td>${esc(l.action)}</td><td>${esc(l.target || '')}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nothing yet.</td></tr>'}
+      </tbody></table></div>
+      <div class="dlg-foot"><button class="btn" id="cancel">Close</button></div>
+    </div>`
+    dlg.querySelector('#cancel').onclick = () => dlg.close()
+    dlg.showModal()
   }
 
   if (token) load().catch(() => renderLogin())

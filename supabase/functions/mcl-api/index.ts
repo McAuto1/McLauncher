@@ -100,7 +100,7 @@ function roll(cat: Catalog, type: CaseType, owned: Set<string>): { item: Item; d
 
 interface Player {
   uuid: string; name: string | null; last_seen: number; owned: Record<string, number>; doors: Record<string, string>
-  bonus: Record<string, number>; equipped: Record<string, string>; paused: string | null; paused_at: number
+  bonus: Record<string, number>; equipped: Record<string, string>; paused: string | null; paused_at: number; banned?: string | null
 }
 interface Session { token: string; uuid: string; name: string; admin: boolean }
 
@@ -209,6 +209,7 @@ async function ticket(s: Session, body: Record<string, unknown>, version: string
   const modpack = String(body.modpack ?? "");
   if (!modpack || modpack.length > 40) throw new ApiError(400, "Missing modpack version");
   const p = await player(s.uuid, s.name);
+  if (p.banned) throw new ApiError(403, `This account is banned from La Gran Serie (${p.banned}).`);
   if (p.paused) throw new ApiError(423, `This account is paused (${p.paused}). Ask an admin to unpause it.`);
   const secret = (await settings()).ticket_secret;
   if (!secret) throw new ApiError(503, "Join tickets aren't set up yet");
@@ -266,7 +267,7 @@ async function players() {
   const { data: cat } = await catalog();
   const order = cat.rarities.map((r) => r.id);
   const rarityOf = new Map(cat.items.map((i) => [i.id, i.rarity]));
-  const { data } = await db.from("players").select("uuid, name, last_seen, owned, equipped").not("name", "is", null);
+  const { data } = await db.from("players").select("uuid, name, last_seen, owned, equipped, banned").not("name", "is", null);
   return {
     players: (data ?? []).map((d) => {
       let best = -1;
@@ -276,6 +277,8 @@ async function players() {
         uuid: d.uuid, name: d.name, items: Object.keys(d.owned ?? {}).filter((id) => rarityOf.has(id)).length,
         equipped: Object.fromEntries(Object.entries(d.equipped ?? {}).filter(([, id]) => rarityOf.has(String(id)))),
         best: best >= 0 ? order[best] : undefined, online: false, lastSeen: d.last_seen,
+        // The Minecraft server kicks banned players (McLauncherGuard reads this list).
+        ...(d.banned ? { banned: true } : {}),
       };
     }),
   };

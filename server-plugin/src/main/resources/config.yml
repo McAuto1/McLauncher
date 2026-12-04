@@ -73,3 +73,4 @@ kick-messages:
   bad-packs: "<red>Resource packs aren't allowed on La Gran Serie: <mods></red>"
   bad-client: "<red>Your game was started with extra tools McLauncher doesn't allow: <mods></red>"
   paused: "<red>This account is paused (<mods>). Ask an admin to unpause it.</red>"
+  banned: "<red>You are banned from La Gran Serie.</red>"
