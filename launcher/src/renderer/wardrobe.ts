@@ -75,7 +75,7 @@ export function wardrobeVisible(on: boolean, ctx: WardrobeCtx): void {
     view?.dispose()
     const slotEl = $('wardrobe-stage')
     slotEl.innerHTML = ''
-    view = new SkinView(slotEl, acc!.skin!, !!acc!.slim, { width: 240, height: 320, facing: 'turn' })
+    view = new SkinView(slotEl, acc!.skin!, !!acc!.slim, { width: 240, height: 320, facing: 'still' })
     viewFor = key
     view.setLook(ctx.look(), ctx.lookBase)
   } else if (!on || !key) {

@@ -109,7 +109,8 @@ export interface Account { name: string; uuid: string; skin?: string; slim?: boo
 // ---- cosmetics (shapes match modpack/cosmetics/catalog.json and the plugin's API) ----
 export type Slot = 'cape' | 'hat' | 'name' | 'trail' | 'card'
 export const SLOTS: Slot[] = ['cape', 'hat', 'name', 'trail', 'card']
-export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
+/** 'secret' is only for items found through a secret (never in cases). */
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'secret'
 export interface L10n { en: string; es: string }
 export interface CatalogItem {
   id: string
@@ -126,7 +127,7 @@ export interface CatalogItem {
   /** Only found through this secret (never in cases). */
   secret?: string
 }
-export interface CaseType { id: string; when: string; name: L10n; colors: [string, string]; odds: Record<Rarity, number> }
+export interface CaseType { id: string; when: string; name: L10n; colors: [string, string]; odds: Partial<Record<Rarity, number>> }
 export interface Catalog {
   rarities: Array<{ id: Rarity; color: string; name: L10n }>
   cases: CaseType[]

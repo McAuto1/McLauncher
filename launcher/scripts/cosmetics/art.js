@@ -548,31 +548,212 @@ const CAPES = {
       g.strokeRect(5, 5, FW - 10, FH - 10)
     }
   }),
-  lumen: (img) => cape({
+  // Just the Lumen Math logo, glowing on black.
+  lumen: ({ lumen: img }) => cape({
     edge: '#050505', inner: '#020202',
     art(g) {
       g.fillStyle = '#000'
       g.fillRect(0, 0, FW, FH)
-      g.strokeStyle = 'rgba(120,140,255,0.08)'
-      g.lineWidth = 1
-      for (let x = 0; x < FW; x += 8) { g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, FH); g.stroke() }
-      for (let y = 0; y < FH; y += 8) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(FW, y + 0.5); g.stroke() }
-      glow(g, 40, 58, 44, 'rgba(90,110,255,0.35)')
-      const w = 76
+      glow(g, 40, 64, 56, 'rgba(90,110,255,0.42)')
+      glow(g, 40, 64, 30, 'rgba(190,120,255,0.28)')
+      const w = 78
       const h = w * (img.height / img.width)
       g.globalCompositeOperation = 'lighter'
-      g.drawImage(img, 40 - w / 2, 58 - h / 2, w, h)
+      g.drawImage(img, 40 - w / 2, 64 - h / 2, w, h)
       g.globalCompositeOperation = 'source-over'
-      g.fillStyle = '#c9d4ff'
-      g.font = '600 9px "Segoe UI", sans-serif'
-      g.textAlign = 'center'
-      g.fillText('LUMEN  MATH', 40, 104)
-      g.fillStyle = 'rgba(201,212,255,0.5)'
-      g.font = 'italic 8px Georgia, serif'
-      g.fillText('e', 30, 116); g.font = 'italic 6px Georgia, serif'; g.fillText('iπ', 35, 112); g.font = 'italic 8px Georgia, serif'; g.fillText('+ 1 = 0', 50, 116)
     }
   }),
-  arech: (img) => cape({
+  // Arech's face in the full moon over the snowy hills.
+  moon: ({ face }) => cape({
+    edge: '#0b1430', inner: '#070d22',
+    art(g) {
+      g.fillStyle = vgrad(g, [[0, '#060c20'], [1, '#1b2c58']])
+      g.fillRect(0, 0, FW, FH)
+      snowDots(g, 77, 60, '#ffffff', 0.9)
+      glow(g, 40, 50, 48, 'rgba(255,240,200,0.6)')
+      g.fillStyle = '#fbf4dc'
+      g.beginPath(); g.arc(40, 50, 31, 0, 7); g.fill()
+      g.save()
+      g.beginPath(); g.arc(40, 50, 29, 0, 7); g.clip()
+      g.drawImage(face, 11, 21, 58, 58)
+      g.restore()
+      g.strokeStyle = 'rgba(255,236,190,0.9)'
+      g.lineWidth = 1.5
+      g.beginPath(); g.arc(40, 50, 29.5, 0, 7); g.stroke()
+      g.fillStyle = '#0d1a3a'
+      g.beginPath(); g.moveTo(0, 104); g.lineTo(18, 92); g.lineTo(32, 100); g.lineTo(52, 86); g.lineTo(80, 102); g.lineTo(FW, FH); g.lineTo(0, FH); g.fill()
+      g.fillStyle = '#e9f1fc'
+      g.beginPath(); g.moveTo(0, 114); g.quadraticCurveTo(40, 106, FW, 114); g.lineTo(FW, FH); g.lineTo(0, FH); g.fill()
+      g.fillStyle = '#fff3cf'
+      g.font = '800 10px "Segoe UI", sans-serif'
+      g.textAlign = 'center'
+      g.fillText('ARECH MOON', 40, 96)
+    }
+  }),
+  // ---- the five extra slots (custom-1..5): replace any PNG with your own art, same layout as TEMPLATE.png ----
+  'custom-1': () => cape({ // Snow Globe
+    edge: '#5a3a22', inner: '#16264a',
+    art(g) {
+      g.fillStyle = vgrad(g, [[0, '#101c3c'], [1, '#243a6c']])
+      g.fillRect(0, 0, FW, FH)
+      snowDots(g, 101, 26, '#cfe2ff', 0.8)
+      // glass
+      g.save()
+      g.beginPath(); g.arc(40, 58, 32, 0, 7); g.clip()
+      g.fillStyle = vgrad(g, [[0, '#2b4c8c'], [1, '#6f9ad6']], 26, 90)
+      g.fillRect(0, 0, FW, FH)
+      g.fillStyle = '#eef5ff'
+      g.beginPath(); g.ellipse(40, 84, 34, 12, 0, 0, 7); g.fill()
+      house(g, 22, 80, 18, 12, '#8b4a2b', '#5a2a18')
+      pineTree(g, 54, 82, 26, '#1d5a3a', '#eef5ff')
+      snowDots(g, 103, 40, '#ffffff', 1.4)
+      g.restore()
+      // shine and rim
+      g.strokeStyle = 'rgba(220,240,255,0.8)'; g.lineWidth = 2
+      g.beginPath(); g.arc(40, 58, 32, 0, 7); g.stroke()
+      g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 3; g.lineCap = 'round'
+      g.beginPath(); g.arc(40, 58, 25, Math.PI * 1.1, Math.PI * 1.4); g.stroke()
+      // wooden base
+      g.fillStyle = vgrad(g, [[0, '#a8683a'], [1, '#5a3a22']], 86, 104)
+      g.beginPath(); g.moveTo(16, 104); g.lineTo(64, 104); g.lineTo(58, 88); g.lineTo(22, 88); g.closePath(); g.fill()
+      g.fillStyle = '#ffd36b'
+      g.fillRect(28, 94, 24, 3)
+    }
+  }),
+  'custom-2': () => cape({ // Christmas Lights
+    edge: '#101626', inner: '#0a0f1c',
+    art(g) {
+      g.fillStyle = vgrad(g, [[0, '#0c1324'], [1, '#18223c']])
+      g.fillRect(0, 0, FW, FH)
+      noise(g, 202, 0.05)
+      const cols = ['#ff4d5a', '#ffd23f', '#4fd06a', '#4da3ff', '#ff8a3d', '#c77dff']
+      for (let row = 0; row < 4; row++) {
+        const y0 = 14 + row * 30
+        g.strokeStyle = '#1d2a1d'; g.lineWidth = 1.5
+        g.beginPath(); g.moveTo(-2, y0); g.quadraticCurveTo(20, y0 + 14, 40, y0 + 4); g.quadraticCurveTo(60, y0 - 6, 82, y0 + 8); g.stroke()
+        for (let i = 0; i < 6; i++) {
+          const x = 6 + i * 14 + (row % 2) * 6
+          const t = x / 80
+          const y = y0 + (t < 0.5 ? 10 * Math.sin(t * Math.PI * 2) : -6 * Math.sin((t - 0.5) * Math.PI * 2)) + 3
+          const c = cols[(i + row * 2) % cols.length]
+          glow(g, x, y + 4, 11, c + '88')
+          g.fillStyle = '#2a332a'; g.fillRect(x - 1.5, y - 1, 3, 3)
+          g.fillStyle = c
+          g.beginPath(); g.ellipse(x, y + 5, 2.6, 4, 0, 0, 7); g.fill()
+          g.fillStyle = 'rgba(255,255,255,0.7)'
+          g.beginPath(); g.arc(x - 0.8, y + 3.5, 0.9, 0, 7); g.fill()
+        }
+      }
+    }
+  }),
+  'custom-3': () => cape({ // Rudolph
+    edge: '#4a2c18', inner: '#2a1a10',
+    art(g) {
+      g.fillStyle = vgrad(g, [[0, '#0a1a33'], [1, '#1e3d66']])
+      g.fillRect(0, 0, FW, FH)
+      snowDots(g, 303, 50, '#ffffff', 1.1)
+      // antlers
+      g.strokeStyle = '#d9b483'; g.lineWidth = 3.5; g.lineCap = 'round'; g.lineJoin = 'round'
+      for (const s of [-1, 1]) {
+        g.beginPath()
+        g.moveTo(40 + s * 10, 44); g.lineTo(40 + s * 20, 24); g.lineTo(40 + s * 22, 10)
+        g.moveTo(40 + s * 16, 32); g.lineTo(40 + s * 28, 26)
+        g.moveTo(40 + s * 20, 24); g.lineTo(40 + s * 30, 14)
+        g.stroke()
+      }
+      // ears
+      g.fillStyle = '#8a5530'
+      for (const s of [-1, 1]) { g.beginPath(); g.ellipse(40 + s * 19, 52, 9, 4, s * -0.5, 0, 7); g.fill() }
+      // head
+      g.fillStyle = vgrad(g, [[0, '#a8683a'], [1, '#7a4626']], 40, 100)
+      g.beginPath(); g.ellipse(40, 64, 16, 22, 0, 0, 7); g.fill()
+      g.fillStyle = '#d9b483'
+      g.beginPath(); g.ellipse(40, 80, 11, 9, 0, 0, 7); g.fill()
+      // eyes
+      g.fillStyle = '#1a0f08'
+      g.beginPath(); g.arc(33, 58, 2.6, 0, 7); g.arc(47, 58, 2.6, 0, 7); g.fill()
+      g.fillStyle = '#fff'
+      g.beginPath(); g.arc(33.8, 57.2, 0.9, 0, 7); g.arc(47.8, 57.2, 0.9, 0, 7); g.fill()
+      // the nose
+      glow(g, 40, 78, 22, 'rgba(255,60,60,0.75)')
+      g.fillStyle = '#ff3b3b'
+      g.beginPath(); g.arc(40, 78, 6, 0, 7); g.fill()
+      g.fillStyle = 'rgba(255,255,255,0.75)'
+      g.beginPath(); g.arc(38, 76, 1.8, 0, 7); g.fill()
+      // scarf
+      g.fillStyle = '#2f8a3e'
+      g.fillRect(24, 92, 32, 7)
+      g.fillStyle = '#c8323c'
+      for (let x = 26; x < 56; x += 8) g.fillRect(x, 92, 3, 7)
+      g.fillStyle = '#e9f1fc'
+      g.beginPath(); g.moveTo(0, 116); g.quadraticCurveTo(40, 106, FW, 116); g.lineTo(FW, FH); g.lineTo(0, FH); g.fill()
+    }
+  }),
+  'custom-4': () => cape({ // Ender Ornaments
+    edge: '#1a0f26', inner: '#0e0818',
+    art(g) {
+      g.fillStyle = vgrad(g, [[0, '#0b0614'], [1, '#2a1640']])
+      g.fillRect(0, 0, FW, FH)
+      snowDots(g, 404, 40, '#e7c8ff', 0.9)
+      // end stone ground with a little chorus tree
+      g.fillStyle = '#d9d59a'
+      g.beginPath(); g.moveTo(0, 112); g.quadraticCurveTo(40, 104, FW, 112); g.lineTo(FW, FH); g.lineTo(0, FH); g.fill()
+      g.fillStyle = 'rgba(120,110,60,0.35)'
+      for (let i = 0; i < 9; i++) g.fillRect(4 + i * 9, 116 + (i % 3) * 3, 3, 2)
+      g.strokeStyle = '#8b5fa8'; g.lineWidth = 3
+      g.beginPath(); g.moveTo(62, 110); g.lineTo(62, 92); g.lineTo(70, 92); g.lineTo(70, 84); g.moveTo(62, 98); g.lineTo(55, 98); g.lineTo(55, 88); g.stroke()
+      g.fillStyle = '#d7a8f0'
+      for (const [x, y] of [[70, 82], [55, 86], [62, 90]]) { g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill() }
+      // ender pearls hanging like baubles
+      const pearl = (x, y, r) => {
+        g.strokeStyle = 'rgba(200,170,255,0.5)'; g.lineWidth = 1
+        g.beginPath(); g.moveTo(x, 0); g.lineTo(x, y - r - 2); g.stroke()
+        g.fillStyle = '#c9a84a'; g.fillRect(x - 2, y - r - 3, 4, 3)
+        glow(g, x, y, r * 2.2, 'rgba(60,200,170,0.45)')
+        const gr = g.createRadialGradient(x - r * 0.3, y - r * 0.3, 1, x, y, r)
+        gr.addColorStop(0, '#9ff5e0'); gr.addColorStop(0.45, '#1e8f78'); gr.addColorStop(1, '#0b3b34')
+        g.fillStyle = gr
+        g.beginPath(); g.arc(x, y, r, 0, 7); g.fill()
+        g.fillStyle = '#0a1f1b'
+        g.beginPath(); g.ellipse(x, y, r * 0.42, r * 0.22, 0, 0, 7); g.fill()
+      }
+      pearl(16, 34, 8); pearl(40, 52, 11); pearl(64, 28, 7); pearl(28, 76, 6)
+      star(g, 52, 70, 4, 1.6, '#f1d9ff')
+    }
+  }),
+  'custom-5': () => cape({ // New Year Fireworks
+    edge: '#0a0f22', inner: '#060a18',
+    art(g) {
+      g.fillStyle = vgrad(g, [[0, '#04081a'], [1, '#18214a']])
+      g.fillRect(0, 0, FW, FH)
+      snowDots(g, 505, 40, '#ffffff', 0.8)
+      const burst = (x, y, r, c, n, seed) => {
+        const rr = rng(seed)
+        glow(g, x, y, r * 1.4, c + '55')
+        g.strokeStyle = c; g.lineCap = 'round'
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2 + rr() * 0.2
+          const l = r * (0.75 + rr() * 0.25)
+          g.lineWidth = 1.4
+          g.beginPath(); g.moveTo(x + Math.cos(a) * r * 0.25, y + Math.sin(a) * r * 0.25); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke()
+          g.fillStyle = '#fff'
+          g.beginPath(); g.arc(x + Math.cos(a) * l, y + Math.sin(a) * l, 1, 0, 7); g.fill()
+        }
+      }
+      burst(26, 30, 20, '#ffc23d', 16, 1)
+      burst(58, 46, 17, '#ff4d5a', 14, 2)
+      burst(30, 70, 13, '#4fd06a', 12, 3)
+      burst(62, 16, 9, '#7cc8ff', 10, 4)
+      glow(g, 40, 100, 26, 'rgba(255,200,80,0.35)')
+      g.fillStyle = '#ffd36b'
+      g.font = '900 17px Georgia, serif'
+      g.textAlign = 'center'
+      g.fillText('2027', 40, 106)
+      g.fillStyle = '#0a1226'
+      g.beginPath(); g.moveTo(0, 122); g.lineTo(10, 114); g.lineTo(14, 118); g.lineTo(24, 110); g.lineTo(34, 120); g.lineTo(50, 112); g.lineTo(62, 119); g.lineTo(72, 111); g.lineTo(FW, 117); g.lineTo(FW, FH); g.lineTo(0, FH); g.fill()
+    }
+  }),
+  arech: ({ arech: img }) => cape({
     edge: '#6b4528', inner: '#3a2414',
     art(g) {
       g.fillStyle = vgrad(g, [[0, '#ffd36b'], [1, '#d6762e']])
@@ -743,12 +924,10 @@ function hatIcon(cubes) {
 }
 
 window.makeAll = async function (inputs) {
-  const lumen = await load(inputs.lumen)
-  const arech = await load(inputs.arech)
+  const imgs = {}
+  for (const [k, src] of Object.entries(inputs)) imgs[k] = await load(src)
   const files = {}
-  for (const [name, make] of Object.entries(CAPES)) {
-    files[`capes/${name}.png`] = make(name === 'lumen' ? lumen : arech)
-  }
+  for (const [name, make] of Object.entries(CAPES)) files[`capes/${name}.png`] = make(imgs)
   for (const [name, cubes] of Object.entries(HATS)) {
     const { model, png } = hatModel(name, cubes)
     files[`hats/${name}.json`] = JSON.stringify(model, null, 1)

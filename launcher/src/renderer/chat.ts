@@ -35,7 +35,12 @@ export interface ChatCtx {
   players: () => void
   /** Someone sent you a friend request. */
   friendRequest: (from: Profile) => void
+  /** Open private chats changed: the rail shows them under the chat button. */
+  dms: (list: RailDm[]) => void
 }
+
+/** One open private chat, as the rail shows it. */
+export interface RailDm { id: string; name: string; head: string; dot: string; unread: number; on: boolean }
 
 const PAGE = 80
 const ml = window.ml
@@ -64,6 +69,8 @@ let myDnd = localStorage.getItem('ml.dnd') === '1'
 let view: View = { kind: 'channel', id: 'general' }
 let picking = false
 let pickQuery = ''
+/** Admins: the "add channel" form is open. */
+let addingCh = false
 
 const plainUuid = (u: string) => u.replace(/-/g, '').toLowerCase()
 const keyFor = (test: string | null) => (test ? `test:${test.toLowerCase()}` : 'main')
@@ -264,6 +271,7 @@ async function load(): Promise<void> {
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, (p) => onMessageChange(p.new as Msg))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, (p) => onProfile(p.new as Profile))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'friends' }, (p) => void onFriends(p.eventType, p.new as Friend))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'channels' }, () => void reloadChannels())
     .subscribe()
   if (view.kind === 'channel') await loadChannel(view.id)
 }
@@ -444,6 +452,37 @@ addEventListener('beforeunload', () => {
   })
 })
 
+/** An admin added or removed a channel: fetch the list again. */
+async function reloadChannels(): Promise<void> {
+  const { data, error } = await db().from('channels').select('*').order('sort')
+  if (error || !data) return
+  channels = data as Channel[]
+  for (const c of channels) if (!unread.has(c.id)) unread.set(c.id, 0)
+  if (view.kind === 'channel' && !channels.some((c) => c.id === view.id)) await select({ kind: 'channel', id: 'general' })
+  else render()
+}
+const isAdmin = () => !!me?.admin && !me.test
+
+async function createChannel(nameEn: string, nameEs: string, adminOnly: boolean): Promise<void> {
+  const id = String(await rpcOrThrow('channel_create', { p_name_en: nameEn, p_name_es: nameEs || null, p_admin_only: adminOnly }))
+  addingCh = false
+  await reloadChannels()
+  await select({ kind: 'channel', id })
+}
+
+async function removeChannel(id: string): Promise<void> {
+  try {
+    await rpcOrThrow('channel_delete', { p_id: id })
+    logs.delete(id)
+    unread.delete(id)
+    await reloadChannels()
+  } catch (e) {
+    const note = document.getElementById('chat-note')
+    if (note) note.textContent = (e as Error).message
+    sfx.error()
+  }
+}
+
 /** Delete a message: yours in the first 5 minutes, or any channel message for admins. */
 async function deleteMsg(kind: 'channel' | 'dm', id: number): Promise<void> {
   try {
@@ -543,16 +582,36 @@ function updateBadge(): void {
   const dmUnread = conversations().reduce((n, c) => n + c.unread, 0)
   const chUnread = [...unread.values()].some((n) => n > 0)
   ctx?.badge(dmUnread, chUnread)
+  ctx?.dms(state === 'ready' ? conversations().map(({ other, unread: n }) => ({
+    id: other.id, name: other.name, head: headOf(other), dot: statusDot(other), unread: n,
+    on: ctx.isOpen() && view.kind === 'dm' && view.id === other.id
+  })) : [])
 }
 
 function sideHtml(): string {
   const chs = channels.map((c) => {
     const n = unread.get(c.id) ?? 0
     const on = view.kind === 'channel' && view.id === c.id
-    return `<button class="chat-ch${on ? ' on' : ''}${n ? ' has-unread' : ''}" data-ch="${esc(c.id)}" aria-current="${on}">
+    const del = isAdmin() && c.id !== 'general' && c.id !== 'news'
+      ? `<button class="chat-ch-del" data-ch-del="${esc(c.id)}" title="${esc(t('chat.chDelete'))}" aria-label="${esc(t('chat.chDelete'))}"><svg><use href="#i-x"/></svg></button>`
+      : ''
+    return `<div class="chat-ch-row"><button class="chat-ch${on ? ' on' : ''}${n ? ' has-unread' : ''}" data-ch="${esc(c.id)}" aria-current="${on}">
       <span class="chat-hash" aria-hidden="true">#</span><span class="chat-ch-name">${esc(channelName(c))}</span>
-      ${n ? `<span class="chat-pill">${n > 99 ? '99+' : n}</span>` : ''}</button>`
+      ${n ? `<span class="chat-pill">${n > 99 ? '99+' : n}</span>` : ''}</button>${del}</div>`
   }).join('')
+  const addBtn = isAdmin()
+    ? `<button class="chat-new" id="chat-ch-add" title="${esc(t('chat.chAdd'))}" aria-label="${esc(t('chat.chAdd'))}" aria-expanded="${addingCh}"><svg><use href="#i-plus"/></svg></button>`
+    : ''
+  const addForm = isAdmin() && addingCh
+    ? `<form class="chat-ch-form" id="chat-ch-form">
+        <input class="input" id="chat-ch-en" maxlength="24" placeholder="${esc(t('chat.chNameEn'))}" autocomplete="off" required />
+        <input class="input" id="chat-ch-es" maxlength="24" placeholder="${esc(t('chat.chNameEs'))}" autocomplete="off" />
+        <label class="chat-ch-check"><input type="checkbox" id="chat-ch-admin" /> ${esc(t('chat.chAdminOnly'))}</label>
+        <div class="chat-ch-actions"><button type="button" class="btn-ghost sm" id="chat-ch-cancel">${esc(t('chat.cancel'))}</button>
+        <button class="btn-primary sm" id="chat-ch-create">${esc(t('chat.chCreate'))}</button></div>
+        <p class="chat-ch-error" id="chat-ch-error" role="alert"></p>
+      </form>`
+    : ''
   const convs = conversations().map(({ other, last, unread: n }) => {
     const on = view.kind === 'dm' && view.id === other.id
     const mine = last.sender === me?.id
@@ -563,8 +622,8 @@ function sideHtml(): string {
       ${n ? `<span class="chat-pill">${n}</span>` : ''}</button>`
   }).join('')
   const self = me ? `<p class="chat-me"><img class="chat-conv-head" src="${headOf(me)}" alt="" /><span>${esc(t('chat.as'))} <b>${esc(me.name)}</b>${testTag(me)}</span></p>` : ''
-  return `${self}<h3 class="chat-side-title">${esc(t('chat.channels'))}</h3>
-    <nav class="chat-chs">${chs}</nav>
+  return `${self}<div class="chat-side-row first"><h3 class="chat-side-title">${esc(t('chat.channels'))}</h3>${addBtn}</div>
+    ${addForm}<nav class="chat-chs">${chs}</nav>
     <div class="chat-side-row"><h3 class="chat-side-title">${esc(t('chat.messages'))}</h3>
       <button class="chat-new" id="chat-new" title="${esc(t('chat.new'))}" aria-label="${esc(t('chat.new'))}"><svg><use href="#i-plus"/></svg></button></div>
     <nav class="chat-convs">${convs || `<p class="chat-empty-side">${esc(t('chat.noDms'))}</p>`}</nav>`
@@ -716,6 +775,37 @@ function render(scrollDown = false): void {
 function wire(): void {
   document.querySelectorAll<HTMLButtonElement>('#chat-side [data-ch]').forEach((b) => (b.onclick = () => void select({ kind: 'channel', id: b.dataset.ch! })))
   document.querySelectorAll<HTMLButtonElement>('#page-chat [data-dm]').forEach((b) => (b.onclick = () => void select({ kind: 'dm', id: b.dataset.dm! })))
+  const add = document.getElementById('chat-ch-add')
+  if (add) add.onclick = () => { addingCh = !addingCh; render(); document.getElementById('chat-ch-en')?.focus() }
+  const chCancel = document.getElementById('chat-ch-cancel')
+  if (chCancel) chCancel.onclick = () => { addingCh = false; render() }
+  const chForm = document.getElementById('chat-ch-form') as HTMLFormElement | null
+  if (chForm) chForm.onsubmit = async (e) => {
+    e.preventDefault()
+    const btn = document.getElementById('chat-ch-create') as HTMLButtonElement
+    btn.disabled = true
+    try {
+      await createChannel(
+        (document.getElementById('chat-ch-en') as HTMLInputElement).value,
+        (document.getElementById('chat-ch-es') as HTMLInputElement).value,
+        (document.getElementById('chat-ch-admin') as HTMLInputElement).checked
+      )
+    } catch (err) {
+      btn.disabled = false
+      document.getElementById('chat-ch-error')!.textContent = (err as Error).message
+      sfx.error()
+    }
+  }
+  // Removing a channel takes two clicks too.
+  document.querySelectorAll<HTMLButtonElement>('#chat-side [data-ch-del]').forEach((b) => (b.onclick = () => {
+    if (!b.classList.contains('armed')) {
+      document.querySelectorAll('#chat-side .chat-ch-del.armed').forEach((x) => x.classList.remove('armed'))
+      b.classList.add('armed')
+      b.title = t('chat.chDeleteSure')
+      return
+    }
+    void removeChannel(b.dataset.chDel!)
+  }))
   const nw = document.getElementById('chat-new')
   if (nw) nw.onclick = () => { picking = true; pickQuery = ''; render(); document.getElementById('chat-pick-q')?.focus() }
   const close = document.getElementById('chat-pick-close')

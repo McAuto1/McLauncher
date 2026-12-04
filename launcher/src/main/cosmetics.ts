@@ -50,6 +50,11 @@ async function bundled(path: string): Promise<Buffer | null> {
 
 export async function cosmeticFile(path: string): Promise<Buffer | null> {
   if (!safe(path)) return null
+  // Running from source (npx electron .): show the art in modpack/cosmetics first, so new capes can be checked before they're pushed.
+  if (!app.isPackaged) {
+    const local = await bundled(path)
+    if (local) return local
+  }
   const c = await cached(path)
   if (c?.fresh) return c.data
   return (await remote(path)) ?? c?.data ?? (await bundled(path))
@@ -59,7 +64,10 @@ export async function cosmeticsResponse(path: string): Promise<Response> {
   const data = await cosmeticFile(path)
   if (!data) return new Response('Not found', { status: 404 })
   const ext = path.slice(path.lastIndexOf('.')).toLowerCase()
-  return new Response(new Uint8Array(data), { headers: { 'Content-Type': TYPES[ext] ?? 'application/octet-stream' } })
+  // CORS header: the 3D previews load capes and hats as WebGL textures (crossOrigin), which needs it.
+  return new Response(new Uint8Array(data), {
+    headers: { 'Content-Type': TYPES[ext] ?? 'application/octet-stream', 'Access-Control-Allow-Origin': '*' }
+  })
 }
 
 /** The server's catalog wins (it is what cases roll from). Then GitHub, then the bundled copy. */

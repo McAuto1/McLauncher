@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.7",
+  "version": "2026.12.8",
   "minecraft": "26.3",
   "fabricLoader": "0.20.1",
   "managedFolders": [
@@ -14,9 +14,9 @@
       "sha1": "fcbba93cdddf717dcd35238370f1798ebb7dae46"
     },
     {
-      "path": "mods/mclauncher-companion-1.5.0.jar",
-      "url": "files/mods/mclauncher-companion-1.5.0.jar",
-      "sha1": "cdbaac59abe57cce2331ac55cf998591b9ce9de0"
+      "path": "mods/mclauncher-companion-1.5.1.jar",
+      "url": "files/mods/mclauncher-companion-1.5.1.jar",
+      "sha1": "e2a3a41bc02836360b9c229500d8d908695529aa"
     },
     {
       "path": "mods/sodium-fabric-0.9.3+mc26.3.jar",

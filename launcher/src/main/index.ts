@@ -29,7 +29,8 @@ const musicDir = () => (app.isPackaged ? join(process.resourcesPath, 'music') : 
 const AUDIO = new Set(['.mp3', '.ogg', '.wav', '.m4a', '.flac', '.opus'])
 
 protocol.registerSchemesAsPrivileged([
-  { scheme: 'mlmedia', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true } }
+  // corsEnabled + the Access-Control header on cosmetics: the 3D skin previews load capes and hats as WebGL textures.
+  { scheme: 'mlmedia', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } }
 ])
 
 async function loadSettings(): Promise<Settings> {

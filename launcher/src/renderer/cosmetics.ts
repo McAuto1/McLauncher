@@ -64,8 +64,9 @@ export function doorLabel(date: string): string {
 
 // ---------- art ----------
 
+// Single quotes, with every ' in the SVG escaped: these go inside style="..." attributes.
 const svgUrl = (body: string, w: number, h: number) =>
-  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'>${body}</svg>`)}")`
+  `url('data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'>${body}</svg>`).replace(/'/g, '%27')}')`
 
 /** Background patterns for profile cards. Drawn in the accent color, over the card's gradient. */
 export function patternBg(pattern: string, accent: string): string {
@@ -191,7 +192,6 @@ export function cardHtml(p: CardData): string {
   const wear = (['cape', 'hat', 'trail'] as Slot[])
     .map((s) => itemById(p.equipped[s]))
     .filter((x): x is CatalogItem => !!x)
-  const best = rarityOf(p.best)
   const st = p.status
   const on = st ? st.activity !== 'offline' : !!p.online
   const state = st
@@ -200,16 +200,25 @@ export function cardHtml(p: CardData): string {
   const dot = st
     ? `<i class="pcard-dot st-${st.dnd ? 'dnd' : st.activity}" title="${esc(statusText(st))}"></i>`
     : p.online !== undefined ? '<i class="pcard-dot"></i>' : ''
+  const dm = p.chatId && !p.you
+    ? `<button class="pcard-dm" data-chat-id="${esc(p.chatId)}" title="${esc(t('friends.message'))}" aria-label="${esc(t('friends.message'))}"><svg><use href="#i-chat"/></svg></button>`
+    : ''
   return `<article class="pcard${on ? ' is-on' : ''}${st ? ` st-is-${st.activity}` : ''}" style="--c1:${card.colors[0]};--c2:${card.colors[1]};--accent:${card.accent}">
     <div class="pcard-banner" style="background:${patternBg(card.pattern, card.accent)}, linear-gradient(135deg, ${card.colors[0]}, ${card.colors[1]})"></div>
     <div class="pcard-body">
-      <div class="pcard-avatar"><img src="${head(p.uuid || p.name, 64)}" alt="" width="56" height="56">${dot}</div>
-      <h3 class="pcard-name"><span style="${gradientText(name?.colors)}">${esc(p.name)}</span>${testTag(p)}</h3>
-      ${state ? `<p class="pcard-state">${esc(state)}</p>` : ''}
-      <div class="pcard-wear">${wear.length ? wear.map((w) => `<span class="pcard-item" title="${esc(L(w.name))}" style="--r:${rarityOf(w.rarity)?.color}">${iconHtml(w, 26)}</span>`).join('') : `<span class="pcard-none">${esc(t('card.nothing'))}</span>`}</div>
+      <div class="pcard-top">
+        <div class="pcard-avatar"><img src="${head(p.uuid || p.name, 64)}" alt="" width="44" height="44">${dot}</div>
+        <div class="pcard-id">
+          <h3 class="pcard-name"><span style="${gradientText(name?.colors)}">${esc(p.name)}</span>${testTag(p)}</h3>
+          ${state ? `<p class="pcard-state">${esc(state)}</p>` : ''}
+        </div>
+      </div>
+      <div class="pcard-foot">
+        <div class="pcard-wear">${wear.length ? wear.map((w) => `<span class="pcard-item" title="${esc(L(w.name))}" style="--r:${rarityOf(w.rarity)?.color}">${iconHtml(w, 22)}</span>`).join('') : `<span class="pcard-none">${esc(t('card.nothing'))}</span>`}</div>
+        ${p.items !== undefined ? `<span class="pcard-count">${esc(t('card.items', { n: p.items }))}</span>` : ''}
+        ${dm}
+      </div>
       ${p.removeId ? `<button class="pcard-remove" data-unfriend="${esc(p.removeId)}" title="${esc(t('friends.remove'))}" aria-label="${esc(t('friends.remove'))}"><svg><use href="#i-x"/></svg></button>` : ''}
-      ${p.chatId && !p.you ? `<button class="btn-ghost sm pcard-dm" data-chat-id="${esc(p.chatId)}"><svg><use href="#i-chat"/></svg>${esc(t('friends.message'))}</button>` : ''}
-      ${p.items !== undefined ? `<p class="pcard-stats"><b>${esc(t('card.items', { n: p.items }))}</b>${best ? `<span class="pcard-best"><span style="color:${best.color}">${esc(L(best.name))}</span> <span class="muted">${esc(t('card.best'))}</span></span>` : ''}</p>` : ''}
     </div>
   </article>`
 }

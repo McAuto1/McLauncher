@@ -29,7 +29,7 @@ import { applyUi, DEFAULT_UI, fake, fakeMe, fakePlayers, fakeStatus, isDev, loca
 import { initSecrets, previewSecret, renderSecretCount, showDriller, showLumen, showMoon, tabPressed } from './secrets'
 import {
   acceptFriend, addFriend, chatPlayers, chatShown, createTestProfile, deleteTestProfile, friendLists, isDnd, myProfile, openDm, removeFriend,
-  renderChat, setActivity, setChatAccount, setDnd, statusOf, statusText, testTag, type Activity, type ChatCtx, type FriendRow
+  renderChat, setActivity, setChatAccount, setDnd, statusOf, statusText, testTag, type Activity, type ChatCtx, type FriendRow, type RailDm
 } from './chat'
 
 declare global { interface Window { ml: Api } }
@@ -81,8 +81,14 @@ function toast(text: string, action?: { label: string; run: () => void }): void 
     el.appendChild(b)
   }
   el.hidden = false
+  el.classList.toggle('has-action', !!action)
   clearTimeout(toastTimer)
-  if (!action) toastTimer = window.setTimeout(() => (el.hidden = true), 3200)
+  // A toast with a button stays longer, but never forever (and a page change clears it).
+  toastTimer = window.setTimeout(() => (el.hidden = true), action ? 9000 : 3200)
+}
+const hideActionToast = () => {
+  const el = $('toast')
+  if (!el.hidden && el.classList.contains('has-action')) el.hidden = true
 }
 
 // ---------- click sound (only on click, never on hover; one sound per press) ----------
@@ -114,6 +120,8 @@ function openPage(page: string): void {
   if (page === 'friends') refreshPlayers()
   $('btn-chat').setAttribute('aria-pressed', String(page === 'chat'))
   chatShown(page === 'chat')
+  renderRailDms()
+  hideActionToast()
 }
 
 // Every page except Play gets an X that goes back to Play.
@@ -139,6 +147,10 @@ const chatCtx: ChatCtx = {
     b.classList.toggle('dot', !dmCount)
   },
   players: () => renderFriends(),
+  dms: (list) => {
+    railDms = list
+    renderRailDms()
+  },
   friendRequest: (from) => {
     if (!isDnd()) sfx.ping()
     toast(t('friends.newRequest', { name: from.name }), {
@@ -150,6 +162,35 @@ const chatCtx: ChatCtx = {
     })
   }
 }
+/** Open private chats as heads under the chat button. A click opens that chat. */
+let railDms: RailDm[] = []
+function renderRailDms(): void {
+  const box = $('rail-dms')
+  const onChat = view.dataset.page === 'chat'
+  box.innerHTML = railDms.map((d) => `<button class="rail-dm" data-dm="${esc(d.id)}" aria-pressed="${onChat && d.on}" title="${esc(d.name)}" aria-label="${esc(d.name)}">
+    <img src="${d.head}" alt="" />${d.dot}${d.unread ? `<span class="rail-pill">${d.unread > 9 ? '9+' : d.unread}</span>` : ''}</button>`).join('')
+  box.querySelectorAll<HTMLButtonElement>('[data-dm]').forEach((b) => (b.onclick = async () => {
+    if (view.dataset.page !== 'chat') sfx.tab()
+    await openDm(b.dataset.dm!)
+    openPage('chat')
+  }))
+}
+
+/** Close whatever is open (drawers, your card, the crash box) and go back to Play. */
+function goHome(): void {
+  if (document.querySelector('.case-overlay')) return
+  closeSettings()
+  closeDev()
+  toggleProfile(false)
+  show('crash', false)
+  openPage('home')
+}
+/** The La Gran Serie button. */
+$('btn-home').onclick = () => {
+  if (view.dataset.page !== 'home') sfx.tab()
+  goHome()
+}
+
 $('btn-chat').onclick = () => {
   if (view.dataset.page !== 'chat') sfx.tab()
   openPage('chat')
@@ -1046,6 +1087,7 @@ async function init(): Promise<void> {
   await refreshCatalog()
   initSecrets({
     toast,
+    goHome,
     setCash: (on) => scene.setCash(on),
     // Test profiles already own everything, and need a real sign-in for rewards.
     claim: async (id) => {

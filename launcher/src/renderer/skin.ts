@@ -70,7 +70,7 @@ function loadHat(modelUrl: string, base: string): Promise<Group | null> {
 
 export interface Look { cape?: string | null; hat?: string | null }
 
-/** One 3D player. `facing` picks where it sways: toward the tree (home) or turning to show the cape (wardrobe). */
+/** One 3D player. `facing`: 'tree' sways toward the tree (home); 'still' stands still, turned to show the cape (wardrobe). */
 export class SkinView {
   readonly viewer: SkinViewer
   private hat: Group | null = null
@@ -78,7 +78,7 @@ export class SkinView {
   private capeUrl: string | null = null
   private alive = true
 
-  constructor(slot: HTMLElement, skin: string, slim: boolean, opts: { width: number; height: number; facing: 'tree' | 'turn' }) {
+  constructor(slot: HTMLElement, skin: string, slim: boolean, opts: { width: number; height: number; facing: 'tree' | 'still' }) {
     const canvas = document.createElement('canvas')
     canvas.className = 'skin-canvas'
     slot.appendChild(canvas)
@@ -90,7 +90,7 @@ export class SkinView {
       model: slim ? 'slim' : 'default',
       zoom: 0.78,
       fov: 40,
-      animation: new IdleAnimation()
+      animation: opts.facing === 'still' ? null : new IdleAnimation()
     } as never)
     const v = this.viewer
     v.autoRotate = false
@@ -98,10 +98,15 @@ export class SkinView {
     v.controls.enablePan = false
     v.globalLight.intensity = 2.2
     v.cameraLight.intensity = 0.6
-    // Gentle sway so the face stays visible; "turn" swings round to show the cape too. Drag still orbits.
+    // Home: a gentle sway so the face stays visible. Wardrobe: still, three-quarters from behind so the cape
+    // and the face both show. Dragging orbits either way.
+    if (opts.facing === 'still') {
+      v.playerWrapper.rotation.y = Math.PI * 0.78
+      return
+    }
     const sway = (t: number) => {
       if (!this.alive) return
-      v.playerWrapper.rotation.y = opts.facing === 'tree' ? -0.45 + Math.sin(t / 2600) * 0.35 : Math.PI * 0.85 + Math.sin(t / 3200) * 1.1
+      v.playerWrapper.rotation.y = -0.45 + Math.sin(t / 2600) * 0.35
       requestAnimationFrame(sway)
     }
     requestAnimationFrame(sway)

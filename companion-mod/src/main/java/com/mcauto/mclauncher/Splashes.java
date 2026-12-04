@@ -30,7 +30,14 @@ public final class Splashes {
 		"Un Fortin",
 		"Dewsilirincis",
 		"Un tal dia Arech caminaba\nCon espada larga y panza cuadrada...",
-		"Click = mando 20-30€");
+		"Click = mando 20-30€",
+		"Unai: estoy bro.",
+		"Voy a quemar el monitor",
+		"I DO EVERYTHING !!!",
+		"EROLO IS BACK",
+		"E bom bom ba",
+		"Si os caes no moris",
+		"Enzo, apágale la wifi");
 	private static final Style STYLE = Style.EMPTY.withColor(0xFFFF00);
 	private static String current = "";
 

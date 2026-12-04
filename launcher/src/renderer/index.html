@@ -42,13 +42,15 @@
 
     <nav class="rail" aria-label="McLauncher">
       <button class="logo" id="logo" aria-label="McLauncher"></button>
-      <div class="rail-server" aria-current="true">
+      <button class="rail-server" id="btn-home" data-i18n-label="rail.server" aria-current="true">
         <span class="rail-server-badge" id="server-icon"></span>
         <span class="rail-tip" data-i18n="rail.server"></span>
-      </div>
+      </button>
+      <div class="rail-sep" aria-hidden="true"></div>
       <button class="rail-btn rail-chat" id="btn-chat" data-i18n-label="rail.chat" aria-pressed="false">
         <svg><use href="#i-chat"/></svg><span class="rail-badge" id="chat-badge" hidden></span>
       </button>
+      <div class="rail-dms" id="rail-dms"></div>
       <div class="rail-spacer"></div>
       <button class="rail-btn" id="btn-dev" data-i18n-label="dev.open" hidden><svg><use href="#i-wrench"/></svg></button>
       <button class="rail-btn" id="btn-settings" data-i18n-label="rail.settings"><svg><use href="#i-gear"/></svg></button>
