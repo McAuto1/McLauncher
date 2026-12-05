@@ -36,6 +36,13 @@ public final class TicketVerifier {
 	private final String modpackVersion;
 	private final Set<String> allowedMods;
 	private final Supplier<Set<String>> allowedJars;
+	private boolean requireNoAttach;
+
+	/** Refuse games started without -XX:+DisableAttachMechanism (McLauncher always adds it; cheat injectors need it off). */
+	public TicketVerifier requireNoAttach(boolean on) {
+		this.requireNoAttach = on;
+		return this;
+	}
 
 	public TicketVerifier(String secret, long maxAgeSeconds, String modpackVersion, Set<String> allowedMods, Supplier<Set<String>> allowedJars) {
 		this.secret = secret.getBytes(StandardCharsets.UTF_8);
@@ -77,6 +84,10 @@ public final class TicketVerifier {
 		List<String> agents = strings(msg.get("agents"));
 		if (agents == null) return Result.of(Status.BAD_TICKET);
 		if (!agents.isEmpty()) return new Result(Status.BAD_CLIENT, agents);
+		if (requireNoAttach) {
+			JsonElement na = msg.get("noAttach");
+			if (na == null || !na.isJsonPrimitive() || !na.getAsBoolean()) return new Result(Status.BAD_CLIENT, List.of("attach-open"));
+		}
 
 		// Mod ids, then the exact jar files.
 		List<String> mods = strings(msg.get("mods"));

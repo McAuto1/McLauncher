@@ -160,6 +160,16 @@ button.msg-name:hover { color: var(--lantern-300); text-decoration: underline; }
   font-size: 11px;
   font-weight: 800;
 }
+/* Admin log lines: a server icon instead of a player head, and a neutral tag. */
+.msg-head-log {
+  display: grid;
+  place-items: center;
+  background: var(--surface-2, rgb(255 255 255 / 0.06));
+  color: var(--text-3);
+}
+.msg-head-log svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.msg-tag-log { background: rgb(255 196 92 / 0.14); color: var(--lantern-300); }
+.chat-lock { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; vertical-align: -1px; }
 .msg-body { color: var(--text-2); font-size: var(--fs-15); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg.cont .msg-body { grid-column: 2; }
 .msg-time-side { grid-column: 1; align-self: center; font-size: 10px; color: transparent; text-align: right; }

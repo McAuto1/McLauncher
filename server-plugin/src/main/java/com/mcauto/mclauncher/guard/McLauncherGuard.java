@@ -58,6 +58,8 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 
 	private TicketVerifier verifier;
 	private volatile Set<String> jarHashes = Set.of();
+	private volatile boolean manifestFetched;
+	private final java.util.Map<UUID, net.kyori.adventure.text.Component> joinMessages = new ConcurrentHashMap<>();
 	/** Jar hashes of the modpack before the last update, so players who started the game just before it still get in. */
 	private volatile Set<String> previousJarHashes = Set.of();
 	private volatile Catalog catalog;
@@ -66,6 +68,8 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 	private ApiServer api;
 	private ApiBridge bridge;
 	private ChatBridge chat;
+	private AuditLog audit;
+	private final Gate gate = new Gate(this);
 	private long tick;
 	private TabPlaytime playtime;
 	private volatile boolean syncing;
@@ -84,6 +88,8 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 		getServer().getMessenger().registerIncomingPluginChannel(this, CHANNEL, this);
 		getServer().getMessenger().registerOutgoingPluginChannel(this, COSMETICS);
 		getServer().getPluginManager().registerEvents(this, this);
+		gate.createLimbo();
+		getServer().getPluginManager().registerEvents(gate, this);
 		getServer().getScheduler().runTaskTimer(this, this::trails, 20L, 2L);
 		// Pick up a new modpack manifest or item catalog from GitHub without a restart (same pace as McLauncher).
 		long tenMinutes = 20L * 60 * 10, twoMinutes = 20L * 60 * 2;
@@ -95,6 +101,11 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 		}
 		startApi();
 		startChat();
+		// Admin log: every change to the server goes to McLauncher's #public-logs / #private-logs.
+		audit = new AuditLog(this, http, getConfig().getString("chat-bridge.url", ""), getConfig().getString("chat-bridge.key", ""),
+			getConfig().getBoolean("chat-bridge.enabled", true) ? getConfig().getString("chat-bridge.secret", "") : "",
+			getConfig().getBoolean("audit.in-game", true));
+		audit.start();
 		// What players wear lives in McLauncher's API (Supabase): check it every 20 s while someone is on.
 		getServer().getScheduler().runTaskTimerAsynchronously(this, this::syncEquipped, 100L, 400L);
 		startPlaytime();
@@ -119,6 +130,7 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 
 	@Override
 	public void onDisable() {
+		if (audit != null) audit.stop();
 		if (chat != null) chat.stop();
 		if (playtime != null) playtime.stop();
 		if (bridge != null) bridge.uninstall();
@@ -139,8 +151,17 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 				Set<String> all = new HashSet<>(jarHashes);
 				all.addAll(previousJarHashes);
 				return all;
-			});
+			}).requireNoAttach(getConfig().getBoolean("require-no-attach", true));
 		setCatalog(readCatalogFallback());
+		// The last manifest that loaded, so mod files are checked from the first join even if GitHub is slow or down.
+		if (jarHashes.isEmpty()) {
+			try {
+				Path cached = getDataFolder().toPath().resolve("manifest-cache.json");
+				if (Files.exists(cached)) jarHashes = Set.copyOf(TicketVerifier.jarHashes(Files.readString(cached)));
+			} catch (Exception e) {
+				getLogger().warning("Couldn't read the saved modpack manifest: " + e.getMessage());
+			}
+		}
 		getServer().getScheduler().runTaskAsynchronously(this, this::fetchRemote);
 	}
 
@@ -203,10 +224,23 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 		String manifestUrl = getConfig().getString("manifest-url", "");
 		if (manifestUrl.isBlank()) return;
 		try {
-			Set<String> fresh = Set.copyOf(TicketVerifier.jarHashes(getFresh(manifestUrl)));
+			String json = getFresh(manifestUrl);
+			Set<String> fresh = Set.copyOf(TicketVerifier.jarHashes(json));
+			try {
+				Files.writeString(getDataFolder().toPath().resolve("manifest-cache.json"), json);
+			} catch (IOException ignored) { /* next fetch tries again */ }
+			boolean first = !manifestFetched;
+			manifestFetched = true;
 			if (fresh.equals(jarHashes)) return;
 			// The last list stays allowed too, so players who haven't pressed Play since the update aren't kicked.
 			if (!jarHashes.isEmpty()) previousJarHashes = jarHashes;
+			if (!first && audit != null) {
+				int added = 0, removed = 0;
+				for (String h : fresh) if (!jarHashes.contains(h)) added++;
+				for (String h : jarHashes) if (!fresh.contains(h)) removed++;
+				audit.post("The modpack was updated: " + added + " file(s) added or changed, " + removed + " removed or replaced.",
+					"Modpack manifest changed on GitHub: " + added + " new file hash(es), " + removed + " gone. Players get it when they press Play.");
+			}
 			jarHashes = fresh;
 			getLogger().info("Modpack manifest loaded: " + jarHashes.size() + " allowed mod and pack files.");
 		} catch (Exception e) {
@@ -229,13 +263,16 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 	}
 
 	private void startApi() {
-		if (!getConfig().getBoolean("api.enabled", true)) return;
+		if (!getConfig().getBoolean("api.enabled", false)) return;
 		String tz = getConfig().getString("timezone", "");
 		ZoneId zone = tz == null || tz.isBlank() ? ZoneId.systemDefault() : ZoneId.of(tz);
 		api = new ApiServer(getLogger(), store, () -> catalog, () -> cases, () -> getConfig().getString("ticket-secret", ""),
 			Set.copyOf(getConfig().getStringList("admins")), zone, new ApiServer.Hooks() {
 				@Override public void equippedChanged(String uuid) {
 					getServer().getScheduler().runTask(McLauncherGuard.this, () -> refresh(uuid));
+				}
+				@Override public void adminAction(String publicText, String privateText) {
+					if (audit != null) audit.post(publicText, privateText);
 				}
 				@Override public boolean isOnline(String uuid) {
 					for (UUID u : verified) if (Store.clean(u.toString()).equals(uuid)) return true;
@@ -301,10 +338,19 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 	public void onJoin(PlayerJoinEvent e) {
 		Player p = e.getPlayer();
 		if (p.hasPermission("mclauncher.bypass")) {
+			gate.letIn(p);
+			gate.hideHeldFrom(p);
 			verified.add(p.getUniqueId());
 			afterVerified(p);
+			if (audit != null) audit.post(p.getName() + " joined without the McLauncher check (bypass permission)",
+				p.getName() + " joined without the McLauncher check: they have mclauncher.bypass. Client: " + p.getClientBrandName());
 			return;
 		}
+		// Held until the ticket checks out: no movement, no actions, nobody visible, only nearby chunks.
+		if (!verified.contains(p.getUniqueId())) gate.hold(p);
+		// "X joined the game" only once McLauncher checks out (a refused client never shows up in the chat).
+		if (e.joinMessage() != null) joinMessages.put(p.getUniqueId(), e.joinMessage());
+		e.joinMessage(null);
 		// McLauncher always starts Fabric, and the client says which game it is before it joins. Anything
 		// else (vanilla, Lunar, Badlion, Feather...) can never send a ticket: out right away.
 		String brand = p.getClientBrandName();
@@ -333,6 +379,8 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 		// Kicked by this plugin, or never got past the McLauncher check: no "left the game" in the chat.
 		if (kicking.remove(e.getPlayer().getUniqueId()) || !verified.contains(e.getPlayer().getUniqueId())) e.quitMessage(null);
 		verified.remove(e.getPlayer().getUniqueId());
+		joinMessages.remove(e.getPlayer().getUniqueId());
+		gate.forget(e.getPlayer());
 		lastPos.remove(e.getPlayer().getUniqueId());
 		Store.PlayerData d = store.find(e.getPlayer().getUniqueId().toString());
 		if (d != null) {
@@ -370,12 +418,18 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 					case BAD_PACKS -> "resource packs from files: ";
 					default -> "extra Java tools: ";
 				} + detail;
-				if (store.pause(d, why, Instant.now().getEpochSecond())) getLogger().warning(player.getName() + " paused, " + why);
+				if (store.pause(d, why, Instant.now().getEpochSecond())) {
+					getLogger().warning(player.getName() + " paused, " + why);
+					if (audit != null) audit.postPrivate("McLauncher paused " + player.getName() + "'s account: " + why);
+				}
 				kick(player, "paused", why);
 				return;
 			}
 			switch (result.status()) {
 				case OK -> {
+					gate.release(player);
+					net.kyori.adventure.text.Component joined = joinMessages.remove(player.getUniqueId());
+					if (joined != null) getServer().broadcast(joined);
 					if (verified.add(player.getUniqueId())) afterVerified(player);
 				}
 				case NO_TICKET -> kick(player, "no-launcher", "");

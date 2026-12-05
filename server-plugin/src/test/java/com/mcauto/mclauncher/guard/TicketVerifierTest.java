@@ -39,6 +39,16 @@ class TicketVerifierTest {
 		assertEquals(TicketVerifier.Status.OK, v.verify(good(), UUID, ISSUED + 60).status());
 	}
 
+	@Test void noAttachRequiredWhenOn() {
+		TicketVerifier strict = new TicketVerifier("test-secret", 12 * 3600, "2026.12.1",
+			Set.of("mclauncher-companion", "fabric-api"), () -> Set.of(JAR_A, JAR_B)).requireNoAttach(true);
+		assertEquals(TicketVerifier.Status.BAD_CLIENT, strict.verify(good(), UUID, ISSUED + 60).status());
+		String off = good().replaceFirst("}$", ",\"noAttach\":false}");
+		assertEquals(TicketVerifier.Status.BAD_CLIENT, strict.verify(off, UUID, ISSUED + 60).status());
+		String on = good().replaceFirst("}$", ",\"noAttach\":true}");
+		assertEquals(TicketVerifier.Status.OK, strict.verify(on, UUID, ISSUED + 60).status());
+	}
+
 	@Test void rejectsWrongSignature() {
 		String bad = SIG.substring(0, 63) + "0";
 		assertEquals(TicketVerifier.Status.BAD_TICKET, v.verify(msg(bad, GOOD_MODS, GOOD_JARS, GOOD_PACKS, ""), UUID, ISSUED + 60).status());

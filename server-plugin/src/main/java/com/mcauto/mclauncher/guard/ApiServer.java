@@ -45,6 +45,8 @@ public final class ApiServer {
 		boolean isOnline(String uuid);
 		/** This account was just paused: kick the player if they are online. Called off the main thread. */
 		void paused(String uuid, String reason);
+		/** An admin used McLauncher's dev tools (give cases or items, unpause): goes to the admin log. */
+		default void adminAction(String publicText, String privateText) {}
 	}
 
 	private record Session(String uuid, String name, boolean admin, long expires) {}
@@ -404,6 +406,7 @@ public final class ApiServer {
 			store.save(d);
 		}
 		log.info(admin.name + " gave " + count + " " + caseId + " case(s) to " + d.name);
+		hooks.adminAction(admin.name + " gave " + count + " " + caseId + " case(s) to " + d.name + " (McLauncher dev tools)", null);
 		JsonObject o = new JsonObject();
 		o.addProperty("player", d.name);
 		o.add("bonus", GSON.toJsonTree(d.bonus));
@@ -419,6 +422,7 @@ public final class ApiServer {
 			store.save(d);
 		}
 		log.info(admin.name + " gave " + item + " to " + d.name);
+		hooks.adminAction(admin.name + " gave the item " + item + " to " + d.name + " (McLauncher dev tools)", null);
 		JsonObject o = new JsonObject();
 		o.addProperty("player", d.name);
 		o.addProperty("item", item);
@@ -436,6 +440,7 @@ public final class ApiServer {
 		if (store.pause(d, why, now())) {
 			log.warning(s.name + " paused. " + why);
 			hooks.paused(s.uuid, why);
+			hooks.adminAction(null, "McLauncher paused " + s.name + "'s account: " + why);
 		}
 		JsonObject o = new JsonObject();
 		o.addProperty("paused", true);
@@ -465,6 +470,7 @@ public final class ApiServer {
 		if (d == null) throw new ApiError(404, "No McLauncher player called " + who);
 		store.unpause(d);
 		log.info(admin.name + " unpaused " + d.name);
+		hooks.adminAction(admin.name + " unpaused " + d.name + "'s account (McLauncher dev tools)", null);
 		JsonObject o = new JsonObject();
 		o.addProperty("player", d.name);
 		return o;

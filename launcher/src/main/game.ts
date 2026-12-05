@@ -138,7 +138,11 @@ export async function launch(
     // Trust the same certificates as Windows. Antivirus HTTPS scanning (Avast, AVG, Kaspersky...) adds its own
     // root there, and without this Minecraft can't reach Mojang's login servers on those PCs.
     // Fabric loads the modpack from McLauncher's own folder, not from the game's mods folder.
-    customArgs: ['-Djavax.net.ssl.trustStoreType=Windows-ROOT', `-Dfabric.addMods=${addModsArg(root, manifest)}`],
+    // No attaching tools to the running game: blocks Java agents and debuggers loaded after start (cheat injectors).
+    customArgs: [
+      '-Djavax.net.ssl.trustStoreType=Windows-ROOT', `-Dfabric.addMods=${addModsArg(root, manifest)}`,
+      '-XX:+DisableAttachMechanism', '-XX:-EnableDynamicAgentLoading'
+    ],
     javaPath,
     // No quick play: the game opens on the title screen, where the La Gran Serie button joins the server.
     overrides: { gameDirectory: gameDir, detached: false }

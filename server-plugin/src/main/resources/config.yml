@@ -18,6 +18,10 @@ ticket-timeout-seconds: 3
 # false = the old readable messages below.
 hide-kick-reasons: true
 
+# McLauncher starts the game with Java's attach feature turned off, so cheat injectors can't hook into it
+# after it starts. true = kick games that have it on (other launchers, old McLauncher), code x18000025.
+require-no-attach: true
+
 # If set, the ticket's modpack version must match this (e.g. "2026.12.1"). Leave empty to skip.
 modpack-version: ""
 
@@ -40,11 +44,11 @@ cosmetics-api: "https://clyucqcuhfajuomuefoh.supabase.co/functions/v1/mcl-api"
 # Show each player's time on this server on the right of the tab list, like "(12.3h)".
 tab-playtime: true
 
-# McLauncher's web API (sign-in, advent cases, items, friends' cards).
-# By default it shares the Minecraft port: no extra port needed. apiUrl in McLauncher's config.ts = http://your-address:25565
-# Set share-minecraft-port to false to give it its own port instead (then open that port at your host).
+# The old web API in this plugin (sign-in, tickets, advent cases, items). Off: McLauncher uses the Supabase API
+# (mcl-api) for all of that now, and leaving this on only adds a second place that signs tickets.
+# If turned on, it shares the Minecraft port by default; share-minecraft-port: false gives it its own port.
 api:
-  enabled: true
+  enabled: false
   share-minecraft-port: true
   host: "0.0.0.0"
   port: 25566
@@ -56,6 +60,15 @@ chat-bridge:
   url: "https://clyucqcuhfajuomuefoh.supabase.co"
   key: "sb_publishable_AwIJjLilUMJRtfxJVS5a5Q_f5Lt78_H"
   secret: ""
+
+# Admin log. Everything that changes the server goes to McLauncher's chat: a short line in #public-logs (everyone)
+# and the full detail in #private-logs (admins only). Commands from ops, the panel console and RCON, game mode changes,
+# items taken in creative, command blocks, plugins added or removed, config files edited (also while the server was off),
+# modpack updates and McLauncher's dev tools. Needs chat-bridge.secret. It can't be turned off; editing this file is
+# itself logged. A copy is kept in plugins/McLauncherGuard/audit.log.
+audit:
+  # Also show each log line in the game chat (ops see the full detail).
+  in-game: true
 
 # Minecraft names that can use McLauncher's dev tools (give cases and items).
 admins:

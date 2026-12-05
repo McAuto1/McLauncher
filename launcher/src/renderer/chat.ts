@@ -18,10 +18,10 @@ export interface Profile {
 }
 const COLS = 'id, mc_uuid, name, admin, test, last_seen, activity, dnd, seen_at, lgs_at'
 interface Friend { requester: string; addressee: string; accepted: boolean; created_at: string }
-interface Channel { id: string; name_en: string; name_es: string; sort: number; admin_only: boolean }
+interface Channel { id: string; name_en: string; name_es: string; sort: number; admin_only: boolean; private?: boolean; system?: boolean }
 interface Msg {
   id: number; channel: string; author: string | null; author_mc: string; author_name: string
-  body: string; source: 'launcher' | 'game'; created_at: string; deleted_at: string | null
+  body: string; source: 'launcher' | 'game' | 'log'; created_at: string; deleted_at: string | null
 }
 interface Dm { id: number; sender: string; recipient: string; body: string; created_at: string; read_at: string | null; deleted_at: string | null }
 type View = { kind: 'channel'; id: string } | { kind: 'dm'; id: string }
@@ -580,7 +580,8 @@ function conversations(): { other: Profile; last: Dm; unread: number }[] {
 
 function updateBadge(): void {
   const dmUnread = conversations().reduce((n, c) => n + c.unread, 0)
-  const chUnread = [...unread.values()].some((n) => n > 0)
+  // Log channels still show their own count, but don't light up the rail dot (they post a lot).
+  const chUnread = [...unread.entries()].some(([id, n]) => n > 0 && !channels.find((c) => c.id === id)?.system)
   ctx?.badge(dmUnread, chUnread)
   ctx?.dms(state === 'ready' ? conversations().map(({ other, unread: n }) => ({
     id: other.id, name: other.name, head: headOf(other), dot: statusDot(other), unread: n,
@@ -592,11 +593,11 @@ function sideHtml(): string {
   const chs = channels.map((c) => {
     const n = unread.get(c.id) ?? 0
     const on = view.kind === 'channel' && view.id === c.id
-    const del = isAdmin() && c.id !== 'general' && c.id !== 'news'
+    const del = isAdmin() && c.id !== 'general' && c.id !== 'news' && !c.system
       ? `<button class="chat-ch-del" data-ch-del="${esc(c.id)}" title="${esc(t('chat.chDelete'))}" aria-label="${esc(t('chat.chDelete'))}"><svg><use href="#i-x"/></svg></button>`
       : ''
     return `<div class="chat-ch-row"><button class="chat-ch${on ? ' on' : ''}${n ? ' has-unread' : ''}" data-ch="${esc(c.id)}" aria-current="${on}">
-      <span class="chat-hash" aria-hidden="true">#</span><span class="chat-ch-name">${esc(channelName(c))}</span>
+      <span class="chat-hash" aria-hidden="true">${c.private ? '<svg class="chat-lock"><use href="#i-lock"/></svg>' : '#'}</span><span class="chat-ch-name">${esc(channelName(c))}</span>
       ${n ? `<span class="chat-pill">${n > 99 ? '99+' : n}</span>` : ''}</button>${del}</div>`
   }).join('')
   const addBtn = isAdmin()
@@ -655,7 +656,7 @@ export const statusText = (s: { activity: Activity; dnd: boolean }) =>
 /** The small "Test" tag after a test profile's name. */
 export const testTag = (p: { test?: boolean } | undefined) => (p?.test ? ` <span class="tag-test">${esc(t('tag.test'))}</span>` : '')
 
-function messageRows(items: { id: number; who: string; mc: string; author: string | null; body: string; at: string; game?: boolean; test?: boolean }[], kind: 'channel' | 'dm'): string {
+function messageRows(items: { id: number; who: string; mc: string; author: string | null; body: string; at: string; game?: boolean; log?: boolean; test?: boolean }[], kind: 'channel' | 'dm'): string {
   const time = timeFmt()
   const day = dayFmt()
   const today = new Date().toDateString()
@@ -672,17 +673,18 @@ function messageRows(items: { id: number; who: string; mc: string; author: strin
     const cont = prev && prev.mc === m.mc && !!prev.game === !!m.game && at.getTime() - new Date(prev.at).getTime() < 5 * 60_000
     const mention = me && m.author !== me.id && new RegExp(`@${me.name}\\b`, 'i').test(m.body)
     const body = esc(m.body).replace(/@([A-Za-z0-9_]{1,16})/g, '<b class="msg-at">@$1</b>')
-    const del = canDelete(m.author, m.at, kind)
+    const del = !m.log && canDelete(m.author, m.at, kind)
       ? `<button class="msg-del" data-del="${m.id}" title="${esc(t('chat.delete'))}" aria-label="${esc(t('chat.delete'))}"><svg><use href="#i-trash"/></svg></button>`
       : ''
     out += cont
       ? `<li class="msg cont${mention ? ' mention' : ''}" data-id="${m.id}"><time class="msg-time-side">${time.format(at)}</time><p class="msg-body">${body}</p>${del}</li>`
       : `<li class="msg${mention ? ' mention' : ''}" data-id="${m.id}">
-          <img class="msg-head" src="${headOf({ mc_uuid: m.mc, name: m.who, test: m.test })}" alt="" />
+          ${m.log ? '<span class="msg-head msg-head-log" aria-hidden="true"><svg><use href="#i-server"/></svg></span>' : `<img class="msg-head" src="${headOf({ mc_uuid: m.mc, name: m.who, test: m.test })}" alt="" />`}
           <div class="msg-main"><p class="msg-meta">
             ${m.author && m.author !== me?.id ? `<button class="msg-name" data-dm="${esc(m.author)}" title="${esc(t('chat.dmWith', { name: m.who }))}">${esc(m.who)}</button>` : `<span class="msg-name">${esc(m.who)}</span>`}
             ${testTag(m)}
             ${m.game ? `<span class="msg-tag">${esc(t('chat.inGame'))}</span>` : ''}
+            ${m.log ? `<span class="msg-tag msg-tag-log">${esc(t('chat.logTag'))}</span>` : ''}
             <time>${time.format(at)}</time></p>
           <p class="msg-body">${body}</p></div>${del}</li>`
     prev = m
@@ -701,11 +703,11 @@ function mainHtml(): string {
     const c = channels.find((x) => x.id === view.id)
     title = `# ${c ? channelName(c) : view.id}`
     sub = t(`chat.sub.${view.id}` as Key) === `chat.sub.${view.id}` ? '' : t(`chat.sub.${view.id}` as Key)
-    canPost = !c?.admin_only || !!me?.admin
-    placeholder = canPost ? t('chat.write', { where: c ? channelName(c) : '' }) : t('chat.err.admins')
+    canPost = !c?.system && (!c?.admin_only || !!me?.admin)
+    placeholder = canPost ? t('chat.write', { where: c ? channelName(c) : '' }) : t(c?.system ? 'chat.logsOnly' : 'chat.err.admins')
     const log = logs.get(view.id) ?? []
     rows = (full.has(view.id) ? '' : `<li class="msg-older"><button class="btn-ghost" id="chat-older">${esc(t('chat.older'))}</button></li>`)
-      + messageRows(log.map((m) => ({ id: m.id, who: m.author_name, mc: m.author_mc, author: m.author, body: m.body, at: m.created_at, game: m.source === 'game', test: m.author_mc.startsWith('test:') })), 'channel')
+      + messageRows(log.map((m) => ({ id: m.id, who: m.author_name, mc: m.author_mc, author: m.author, body: m.body, at: m.created_at, game: m.source === 'game', log: m.source === 'log', test: m.author_mc.startsWith('test:') })), 'channel')
     if (!log.length) rows = `<li class="chat-empty">${esc(t('chat.emptyChannel'))}</li>`
   } else {
     const other = profiles.get(view.id)
@@ -854,3 +856,14 @@ function wire(): void {
 
 /** Re-render after a language change. */
 export function renderChat(): void { render() }
+
+let lastWatch = 0
+/**
+ * The server answers with players online: ask the database whether McLauncherGuard is still checking in.
+ * If it stopped (plugin removed or turned off), the database posts a warning in #public-logs (at most every 30 min).
+ */
+export function logWatchdog(online: number): void {
+  if (state !== 'ready' || online < 1 || Date.now() - lastWatch < 5 * 60_000) return
+  lastWatch = Date.now()
+  void db().rpc('log_watchdog', { p_online: online })
+}

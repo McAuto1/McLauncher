@@ -100,12 +100,16 @@ public class Companion implements ClientModInitializer {
 		msg.add("packFiles", packFiles);
 
 		JsonArray agents = new JsonArray();
+		boolean noAttach = false;
 		for (String arg : ManagementFactory.getRuntimeMXBean().getInputArguments()) {
 			String a = arg.toLowerCase();
+			if (a.equals("-xx:+disableattachmechanism")) noAttach = true;
 			if (a.startsWith("-javaagent") || a.startsWith("-agentlib") || a.startsWith("-agentpath")
 				|| a.startsWith("-xx:+enabledynamicagentloading")) agents.add(arg);
 		}
 		msg.add("agents", agents);
+		// McLauncher starts the game with attaching turned off; other launchers don't.
+		msg.addProperty("noAttach", noAttach);
 		return msg.toString();
 	}
 

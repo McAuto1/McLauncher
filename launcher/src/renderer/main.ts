@@ -29,7 +29,7 @@ import { applyUi, DEFAULT_UI, fake, fakeMe, fakePlayers, fakeStatus, isDev, loca
 import { initSecrets, previewSecret, renderSecretCount, showDriller, showLumen, showMoon, tabPressed } from './secrets'
 import {
   acceptFriend, addFriend, chatPlayers, chatShown, createTestProfile, deleteTestProfile, friendLists, isDnd, myProfile, openDm, removeFriend,
-  renderChat, setActivity, setChatAccount, setDnd, statusOf, statusText, testTag, type Activity, type ChatCtx, type FriendRow, type RailDm
+  logWatchdog, renderChat, setActivity, setChatAccount, setDnd, statusOf, statusText, testTag, type Activity, type ChatCtx, type FriendRow, type RailDm
 } from './chat'
 
 declare global { interface Window { ml: Api } }
@@ -479,6 +479,7 @@ function renderStatus(): void {
 
 async function refreshStatus(): Promise<void> {
   status = await ml.status()
+  if (status?.online) logWatchdog(status.players)
   renderStatus()
   renderOrnaments()
   renderFriends()
