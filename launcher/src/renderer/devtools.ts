@@ -134,7 +134,7 @@ export const ELEMENTS: Array<{ id: string; label: string; css: string }> = [
   { id: 'music', label: 'Music player', css: '#music' },
   { id: 'server', label: 'Server icon (rail)', css: '.rail-server' }
 ]
-export const TABS = ['home', 'advent', 'wardrobe', 'friends', 'mods', 'log']
+export const TABS = ['home', 'advent', 'wardrobe', 'friends', 'teams', 'shots', 'mods', 'log']
 export const DEFAULT_UI: UiConfig = { hide: [], tabs: [...TABS] }
 
 const KEY = 'ml.devUi'

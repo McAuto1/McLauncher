@@ -45,7 +45,20 @@ const api = {
   onLog: on('game:log'),
   onUpdateState: on('update:state'),
   onMaximized: on('win:maximized'),
-  onTampered: on('guard:tampered')
+  onTampered: on('guard:tampered'),
+  quit: () => ipcRenderer.invoke('app:quit'),
+  notify: (n: { title: string; body: string; tag: string }) => ipcRenderer.invoke('notify', n),
+  isFocused: (): Promise<boolean> => ipcRenderer.invoke('win:focused'),
+  onNotifyClick: on('notify:click'),
+  shots: () => ipcRenderer.invoke('shots:list'),
+  shotOpen: (name: string) => ipcRenderer.invoke('shots:open', name),
+  shotShow: (name: string) => ipcRenderer.invoke('shots:show', name),
+  shotTrash: (name: string) => ipcRenderer.invoke('shots:trash', name),
+  shotsFolder: () => ipcRenderer.invoke('shots:folder'),
+  shotJpeg: (name: string) => ipcRenderer.invoke('shots:jpeg', name),
+  linkPush: (dm: { from: string; name: string; body: string }) => ipcRenderer.invoke('link:push', dm),
+  linkResult: (id: number, r: { ok: boolean; error?: string }) => ipcRenderer.invoke('link:result', id, r),
+  onLinkSend: on('link:send')
 }
 
 contextBridge.exposeInMainWorld('ml', api)

@@ -192,4 +192,12 @@ public final class TicketVerifier {
 		}
 		return out;
 	}
+
+	/** Mod ids the modpack manifest lists ("modIds"), so a modpack update doesn't need a server config change too. */
+	public static Set<String> modIds(String manifestJson) {
+		Set<String> out = new java.util.HashSet<>();
+		JsonObject m = JsonParser.parseString(manifestJson).getAsJsonObject();
+		if (m.has("modIds") && m.get("modIds").isJsonArray()) for (JsonElement e : m.getAsJsonArray("modIds")) out.add(e.getAsString());
+		return out;
+	}
 }

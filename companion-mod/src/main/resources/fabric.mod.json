@@ -3,7 +3,7 @@
   "id": "mclauncher-companion",
   "version": "${version}",
   "name": "McLauncher Companion",
-  "description": "Proves to La Gran Serie that you joined with McLauncher, shows everyone's McLauncher capes, hats and name colors, adds the La Gran Serie button and McLauncher's menu colors.",
+  "description": "Proves to La Gran Serie that you joined with McLauncher, shows everyone's McLauncher capes, hats and name colors, adds the La Gran Serie button and McLauncher's menu colors, the team HUD, restart countdown, death coordinates, McLauncher DMs and private stats sharing.",
   "authors": ["McAuto"],
   "license": "All-Rights-Reserved",
   "environment": "client",

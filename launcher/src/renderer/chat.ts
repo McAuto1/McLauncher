@@ -18,10 +18,10 @@ export interface Profile {
 }
 const COLS = 'id, mc_uuid, name, admin, test, last_seen, activity, dnd, seen_at, lgs_at'
 interface Friend { requester: string; addressee: string; accepted: boolean; created_at: string }
-interface Channel { id: string; name_en: string; name_es: string; sort: number; admin_only: boolean; private?: boolean; system?: boolean }
+interface Channel { id: string; name_en: string; name_es: string; sort: number; admin_only: boolean; private?: boolean; system?: boolean; team?: string | null }
 interface Msg {
   id: number; channel: string; author: string | null; author_mc: string; author_name: string
-  body: string; source: 'launcher' | 'game' | 'log'; created_at: string; deleted_at: string | null
+  body: string; source: 'launcher' | 'game' | 'log'; created_at: string; deleted_at: string | null; image?: string | null
 }
 interface Dm { id: number; sender: string; recipient: string; body: string; created_at: string; read_at: string | null; deleted_at: string | null }
 type View = { kind: 'channel'; id: string } | { kind: 'dm'; id: string }
@@ -37,6 +37,14 @@ export interface ChatCtx {
   friendRequest: (from: Profile) => void
   /** Open private chats changed: the rail shows them under the chat button. */
   dms: (list: RailDm[]) => void
+  /** Signed in (or switched profile), or something about teams changed: the Teams tab reloads. */
+  teams?: () => void
+  /** Something worth a Windows popup while McLauncher isn't in front (the app decides). */
+  notify?: (kind: 'dm' | 'team' | 'mention', title: string, body: string, open: () => void) => void
+  /** The server's restart time (epoch ms) changed, or 0 when none is planned. */
+  restart?: (at: number) => void
+  /** A DM arrived (for the game: McLauncher passes DMs to the companion mod). */
+  dmIn?: (from: Profile, body: string, id: number) => void
 }
 
 /** One open private chat, as the rail shows it. */
@@ -109,6 +117,17 @@ function clientFor(key: string): SupabaseClient {
   return c
 }
 const db = () => clientFor(idKey || 'main')
+/** The signed-in Supabase client, for the Teams tab and screenshots (null until signed in). */
+export const chatDb = (): SupabaseClient | null => (state === 'ready' ? db() : null)
+/** Public address of a screenshot posted in chat. */
+export const shotUrl = (path: string) => `${CONFIG.chatUrl}/storage/v1/object/public/shots/${path}`
+/** Team colours (team id → CSS colour), set by the Teams tab, for team channels in the list. */
+export const teamColors = new Map<string, string>()
+/** Show a channel (team chat, #builds) from elsewhere in the app. */
+export async function openChannel(id: string): Promise<void> {
+  if (!channels.some((c) => c.id === id)) await reloadChannels()
+  await select({ kind: 'channel', id })
+}
 
 /** The text of an error from the mc-auth function. */
 async function fnError(e: unknown): Promise<string> {
@@ -185,6 +204,7 @@ async function connect(): Promise<void> {
     await load()
     if (key !== idKey) return
     state = 'ready'
+    ctx.teams?.()
   } catch (e) {
     if (key !== idKey) return
     state = 'error'
@@ -272,8 +292,18 @@ async function load(): Promise<void> {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, (p) => onProfile(p.new as Profile))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'friends' }, (p) => void onFriends(p.eventType, p.new as Friend))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'channels' }, () => void reloadChannels())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'teams' }, () => ctx.teams?.())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'server_state' }, (p) => ctx.restart?.(restartMs(p.new)))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'team_invites' }, () => ctx.teams?.())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'team_members' }, () => { void reloadChannels(); ctx.teams?.() })
     .subscribe()
   if (view.kind === 'channel') await loadChannel(view.id)
+  const { data: st } = await sb.from('server_state').select('restart_at').maybeSingle()
+  ctx.restart?.(restartMs(st))
+}
+const restartMs = (row: unknown) => {
+  const at = (row as { restart_at?: string | null } | null)?.restart_at
+  return at ? Date.parse(at) : 0
 }
 
 async function loadChannel(id: string, older = false): Promise<void> {
@@ -306,7 +336,13 @@ async function onMessage(m: Msg): Promise<void> {
   const looking = ctx.isOpen() && view.kind === 'channel' && view.id === m.channel && document.hasFocus()
   if (looking) localStorage.setItem(readKey(m.channel), String(m.id))
   else if (m.author !== me?.id) unread.set(m.channel, (unread.get(m.channel) ?? 0) + 1)
-  if (!looking && me && !myDnd && m.author !== me.id && new RegExp(`@${me.name}\\b`, 'i').test(m.body)) sfx.ping()
+  const mention = !!me && m.author !== me.id && new RegExp(`@${me.name}\\b`, 'i').test(m.body)
+  if (!looking && me && !myDnd && mention) sfx.ping()
+  const ch = channels.find((c) => c.id === m.channel)
+  if (me && m.author !== me.id && !myDnd && !ch?.system && (mention || ch?.team)) {
+    const where = ch ? channelName(ch) : m.channel
+    ctx.notify?.(ch?.team ? 'team' : 'mention', `${m.author_name} · ${where}`, m.body, () => void openChannel(m.channel))
+  }
   render(looking)
 }
 
@@ -320,6 +356,11 @@ async function onDm(d: Dm): Promise<void> {
   if (d.recipient === me?.id) {
     if (looking) void markRead(other)
     else if (!myDnd) sfx.ping()
+    const from = profiles.get(d.sender)
+    if (from) {
+      ctx.dmIn?.(from, d.body, d.id)
+      if (!myDnd) ctx.notify?.('dm', from.name, d.body, () => void openDm(from.id))
+    }
   }
   render(looking)
 }
@@ -511,6 +552,24 @@ async function markRead(other: string): Promise<void> {
 
 // ---------------------------------------------------------------- actions
 
+/** Send a DM by chat id (the in-game reply box goes through here). Returns an error text, or null when sent. */
+export async function sendDm(to: string, body: string): Promise<string | null> {
+  if (state !== 'ready' || !me) return t('chat.signedOut')
+  const { error } = await db().from('dms').insert({ sender: me.id, recipient: to, body: body.slice(0, 1000) })
+  return error ? friendly(error.message) : null
+}
+
+/** Post a picture (already uploaded to the shots bucket) with a caption. */
+export async function postImage(channel: string, image: string, body: string): Promise<string | null> {
+  if (state !== 'ready' || !me) return t('chat.signedOut')
+  const { error } = await db().from('messages').insert({ channel, body, image, author: me.id, author_mc: me.mc_uuid, author_name: me.name })
+  return error ? friendly(error.message) : null
+}
+
+/** Channels the player can post pictures to: #builds and their team chat. */
+export const shareTargets = (): { id: string; name: string; team: boolean }[] =>
+  channels.filter((c) => (c.id === 'builds' || !!c.team) && !c.system).map((c) => ({ id: c.id, name: channelName(c), team: !!c.team }))
+
 /** The chat page was opened or closed. */
 export function chatShown(on: boolean): void {
   if (!on) return
@@ -593,11 +652,11 @@ function sideHtml(): string {
   const chs = channels.map((c) => {
     const n = unread.get(c.id) ?? 0
     const on = view.kind === 'channel' && view.id === c.id
-    const del = isAdmin() && c.id !== 'general' && c.id !== 'news' && !c.system
+    const del = isAdmin() && c.id !== 'general' && c.id !== 'news' && !c.system && !c.team
       ? `<button class="chat-ch-del" data-ch-del="${esc(c.id)}" title="${esc(t('chat.chDelete'))}" aria-label="${esc(t('chat.chDelete'))}"><svg><use href="#i-x"/></svg></button>`
       : ''
     return `<div class="chat-ch-row"><button class="chat-ch${on ? ' on' : ''}${n ? ' has-unread' : ''}" data-ch="${esc(c.id)}" aria-current="${on}">
-      <span class="chat-hash" aria-hidden="true">${c.private ? '<svg class="chat-lock"><use href="#i-lock"/></svg>' : '#'}</span><span class="chat-ch-name">${esc(channelName(c))}</span>
+      <span class="chat-hash" aria-hidden="true">${c.team ? `<i class="chat-team-dot" style="background:${esc(teamColors.get(c.team) ?? '#aaa')}"></i>` : c.private ? '<svg class="chat-lock"><use href="#i-lock"/></svg>' : '#'}</span><span class="chat-ch-name">${esc(channelName(c))}</span>
       ${n ? `<span class="chat-pill">${n > 99 ? '99+' : n}</span>` : ''}</button>${del}</div>`
   }).join('')
   const addBtn = isAdmin()
@@ -656,7 +715,7 @@ export const statusText = (s: { activity: Activity; dnd: boolean }) =>
 /** The small "Test" tag after a test profile's name. */
 export const testTag = (p: { test?: boolean } | undefined) => (p?.test ? ` <span class="tag-test">${esc(t('tag.test'))}</span>` : '')
 
-function messageRows(items: { id: number; who: string; mc: string; author: string | null; body: string; at: string; game?: boolean; log?: boolean; test?: boolean }[], kind: 'channel' | 'dm'): string {
+function messageRows(items: { id: number; who: string; mc: string; author: string | null; body: string; at: string; game?: boolean; log?: boolean; test?: boolean; image?: string | null }[], kind: 'channel' | 'dm'): string {
   const time = timeFmt()
   const day = dayFmt()
   const today = new Date().toDateString()
@@ -673,6 +732,7 @@ function messageRows(items: { id: number; who: string; mc: string; author: strin
     const cont = prev && prev.mc === m.mc && !!prev.game === !!m.game && at.getTime() - new Date(prev.at).getTime() < 5 * 60_000
     const mention = me && m.author !== me.id && new RegExp(`@${me.name}\\b`, 'i').test(m.body)
     const body = esc(m.body).replace(/@([A-Za-z0-9_]{1,16})/g, '<b class="msg-at">@$1</b>')
+      + (m.image ? `<a class="msg-img" href="${esc(shotUrl(m.image))}" data-img="${esc(shotUrl(m.image))}"><img src="${esc(shotUrl(m.image))}" alt="" loading="lazy" /></a>` : '')
     const del = !m.log && canDelete(m.author, m.at, kind)
       ? `<button class="msg-del" data-del="${m.id}" title="${esc(t('chat.delete'))}" aria-label="${esc(t('chat.delete'))}"><svg><use href="#i-trash"/></svg></button>`
       : ''
@@ -701,13 +761,13 @@ function mainHtml(): string {
   let placeholder = ''
   if (view.kind === 'channel') {
     const c = channels.find((x) => x.id === view.id)
-    title = `# ${c ? channelName(c) : view.id}`
-    sub = t(`chat.sub.${view.id}` as Key) === `chat.sub.${view.id}` ? '' : t(`chat.sub.${view.id}` as Key)
+    title = `${c?.team ? '' : '# '}${c ? channelName(c) : view.id}`
+    sub = c?.team ? t('chat.sub.team') : t(`chat.sub.${view.id}` as Key) === `chat.sub.${view.id}` ? '' : t(`chat.sub.${view.id}` as Key)
     canPost = !c?.system && (!c?.admin_only || !!me?.admin)
     placeholder = canPost ? t('chat.write', { where: c ? channelName(c) : '' }) : t(c?.system ? 'chat.logsOnly' : 'chat.err.admins')
     const log = logs.get(view.id) ?? []
     rows = (full.has(view.id) ? '' : `<li class="msg-older"><button class="btn-ghost" id="chat-older">${esc(t('chat.older'))}</button></li>`)
-      + messageRows(log.map((m) => ({ id: m.id, who: m.author_name, mc: m.author_mc, author: m.author, body: m.body, at: m.created_at, game: m.source === 'game', log: m.source === 'log', test: m.author_mc.startsWith('test:') })), 'channel')
+      + messageRows(log.map((m) => ({ id: m.id, who: m.author_name, mc: m.author_mc, author: m.author, body: m.body, at: m.created_at, game: m.source === 'game', log: m.source === 'log', test: m.author_mc.startsWith('test:'), image: m.image })), 'channel')
     if (!log.length) rows = `<li class="chat-empty">${esc(t('chat.emptyChannel'))}</li>`
   } else {
     const other = profiles.get(view.id)
@@ -830,6 +890,14 @@ function wire(): void {
       return
     }
     void deleteMsg(view.kind, Number(b.dataset.del))
+  }))
+  document.querySelectorAll<HTMLAnchorElement>('#chat-log [data-img]').forEach((a) => (a.onclick = (e) => {
+    e.preventDefault()
+    const box = document.createElement('div')
+    box.className = 'img-lightbox'
+    box.innerHTML = `<img src="${esc(a.dataset.img!)}" alt="" />`
+    box.onclick = () => box.remove()
+    document.body.append(box)
   }))
   const older = document.getElementById('chat-older')
   if (older && view.kind === 'channel') {

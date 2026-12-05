@@ -1,7 +1,7 @@
 {
   "name": "mclauncher",
   "productName": "McLauncher",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "description": "McLauncher - the launcher for La Gran Serie",
   "author": "McAuto",
   "license": "UNLICENSED",
@@ -67,6 +67,10 @@
       "repo": "McLauncher"
     },
     "extraResources": [
+      {
+        "from": "resources/icon.png",
+        "to": "icon.png"
+      },
       {
         "from": "resources/music",
         "to": "music",

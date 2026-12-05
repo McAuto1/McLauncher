@@ -1,11 +1,24 @@
 {
-  "version": "2026.12.12",
+  "version": "2026.12.13",
   "minecraft": "26.3",
   "fabricLoader": "0.20.1",
   "managedFolders": [
     "mods",
     "resourcepacks",
     "shaderpacks"
+  ],
+  "modIds": [
+    "appleskin",
+    "entityculling",
+    "fabric-api",
+    "ferritecore",
+    "immediatelyfast",
+    "lithium",
+    "logical_zoom",
+    "mclauncher-companion",
+    "mousetweaks",
+    "shulkerboxtooltip",
+    "sodium"
   ],
   "files": [
     {
@@ -14,21 +27,72 @@
       "sha1": "fcbba93cdddf717dcd35238370f1798ebb7dae46"
     },
     {
-      "path": "mods/mclauncher-companion-1.6.3.jar",
-      "url": "files/mods/mclauncher-companion-1.6.3.jar",
-      "sha1": "b0dd40f65ac2b63e5ef940f81e6f88d3e5046214"
+      "path": "mods/mclauncher-companion-1.7.0.jar",
+      "url": "files/mods/mclauncher-companion-1.7.0.jar",
+      "sha1": "4d6f3398a6e395c574754ab4b3a742800227b533"
     },
     {
       "path": "mods/sodium-fabric-0.9.3+mc26.3.jar",
       "name": "Sodium",
       "url": "https://cdn.modrinth.com/data/AANobbMI/versions/tFcTKXDx/sodium-fabric-0.9.3%2Bmc26.3.jar",
-      "sha1": "818009279d57d8c8c4fa814e685e7c9122f7677f"
+      "sha1": "818009279d57d8c8c4fa814e685e7c9122f7677f",
+      "modId": "sodium"
     },
     {
       "path": "mods/lithium-fabric-0.26.4+mc26.3.jar",
       "name": "Lithium",
       "url": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/Lal8mJGR/lithium-fabric-0.26.4%2Bmc26.3.jar",
-      "sha1": "b87fcae581c1ff1b3aac8314004c9d7616f90827"
+      "sha1": "b87fcae581c1ff1b3aac8314004c9d7616f90827",
+      "modId": "lithium"
+    },
+    {
+      "path": "mods/logical_zoom-0.0.37.jar",
+      "name": "Logical Zoom",
+      "modId": "logical_zoom",
+      "url": "https://cdn.modrinth.com/data/8bOImuGU/versions/NG757h5m/logical_zoom-0.0.37.jar",
+      "sha1": "4d6409d93a9aa5d0887b3f2c14fb038abe0ea78d"
+    },
+    {
+      "path": "mods/appleskin-fabric-mc26.3-3.0.10.jar",
+      "name": "AppleSkin",
+      "modId": "appleskin",
+      "url": "https://cdn.modrinth.com/data/EsAfCjCV/versions/PHjDtQay/appleskin-fabric-mc26.3-3.0.10.jar",
+      "sha1": "3d19e40c5f97186857db98e622c01c2cd0030497"
+    },
+    {
+      "path": "mods/MouseTweaks-fabric-mc26.3-2.31.jar",
+      "name": "Mouse Tweaks",
+      "modId": "mousetweaks",
+      "url": "https://cdn.modrinth.com/data/aC3cM3Vq/versions/LeMuMhLv/MouseTweaks-fabric-mc26.3-2.31.jar",
+      "sha1": "65c0f5588900e7ade476164ec4915bfab52c129a"
+    },
+    {
+      "path": "mods/shulkerboxtooltip-fabric-5.4.3+26.3.jar",
+      "name": "Shulker Box Tooltip",
+      "modId": "shulkerboxtooltip",
+      "url": "https://cdn.modrinth.com/data/2M01OLQq/versions/60krd8u8/shulkerboxtooltip-fabric-5.4.3%2B26.3.jar",
+      "sha1": "e81054001c0899e5c0689418f4272977fe6b0bf6"
+    },
+    {
+      "path": "mods/entityculling-fabric-1.12.2-mc26.3.jar",
+      "name": "Entity Culling",
+      "modId": "entityculling",
+      "url": "https://cdn.modrinth.com/data/NNAgCjsB/versions/42iHT1ru/entityculling-fabric-1.12.2-mc26.3.jar",
+      "sha1": "56c3a85e1e665526861a701e6fcd0d65e922dd11"
+    },
+    {
+      "path": "mods/ImmediatelyFast-Fabric-1.17.1+26.3.jar",
+      "name": "ImmediatelyFast",
+      "modId": "immediatelyfast",
+      "url": "https://cdn.modrinth.com/data/5ZwdcRci/versions/3MP9UR23/ImmediatelyFast-Fabric-1.17.1%2B26.3.jar",
+      "sha1": "f565bbeb201f2305e81761429d3f1f47e1c3a321"
+    },
+    {
+      "path": "mods/ferritecore-9.0.0-fabric.jar",
+      "name": "FerriteCore",
+      "modId": "ferritecore",
+      "url": "https://cdn.modrinth.com/data/uXXizFIs/versions/d5ddUdiB/ferritecore-9.0.0-fabric.jar",
+      "sha1": "eac76ff0f3753422c61b2c44487d0d195d88d4bc"
     },
     {
       "path": "resourcepacks/Fullbright 9.0.zip",

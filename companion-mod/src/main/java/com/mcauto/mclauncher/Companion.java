@@ -39,8 +39,12 @@ public class Companion implements ClientModInitializer {
 		PayloadTypeRegistry.serverboundPlay().register(TicketPayload.TYPE, TicketPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(CosmeticsPayload.TYPE, CosmeticsPayload.CODEC);
 
+		PayloadTypeRegistry.clientboundPlay().register(InfoPayload.TYPE, InfoPayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(SharePayload.TYPE, SharePayload.CODEC);
+
 		ClientPlayNetworking.registerGlobalReceiver(CosmeticsPayload.TYPE,
 			(payload, context) -> Cosmetics.receive(payload.json()));
+		ClientPlayNetworking.registerGlobalReceiver(InfoPayload.TYPE, (payload, context) -> info(payload.json()));
 
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
 			try {
@@ -49,15 +53,37 @@ public class Companion implements ClientModInitializer {
 				LOG.warn("Could not send McLauncher ticket", e);
 			}
 		});
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> Cosmetics.clear());
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			Cosmetics.clear();
+			TeamHud.clear();
+			RestartTimer.clear();
+			Sharing.clear();
+		});
 		Cosmetics.loadLocal();
 		ServerButton.register();
 		Advent.register();
 		Countdown.register();
+		TeamHud.register();
+		RestartTimer.register();
+		DeathCoords.register();
+		Link.register();
+		Sharing.register();
 
 		LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
 			if (renderer instanceof AvatarRenderer<?> avatar) helper.register(new HatLayer(avatar));
 		});
+	}
+
+	/** "mclauncher:info" from the Paper plugin: each key goes to the feature it belongs to. */
+	private static void info(String json) {
+		try {
+			JsonObject o = JsonParser.parseString(json).getAsJsonObject();
+			if (o.has("team")) TeamHud.receive(o.get("team"));
+			if (o.has("restart")) RestartTimer.receive(o);
+			if (o.has("share") || o.has("shareCount") || o.has("view")) Sharing.receive(o);
+		} catch (Exception e) {
+			LOG.warn("Bad McLauncher info message", e);
+		}
 	}
 
 	static String buildReport(Minecraft client) throws Exception {

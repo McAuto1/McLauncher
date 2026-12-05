@@ -7,9 +7,17 @@ author: McAuto
 commands:
   mclauncher:
     description: Reload McLauncherGuard, check players, or unpause an account
-    usage: /mclauncher <reload|status|paused|unpause <player>>
+    usage: /mclauncher <reload|status|paused|unpause <player>|restart <minutes>|restart cancel>
     permission: mclauncher.admin
+  tc:
+    description: Team chat. /tc <message> sends to your McLauncher team; /tc alone turns team chat on or off.
+    usage: /tc [message]
+    aliases: [teamchat]
+    permission: mclauncher.team
 permissions:
+  mclauncher.team:
+    description: Use /tc (team chat)
+    default: true
   mclauncher.admin:
     default: op
   mclauncher.bypass:

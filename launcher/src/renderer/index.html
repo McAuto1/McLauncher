@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy"
-    content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://mc-heads.net mlmedia:; media-src 'self' mlmedia:; font-src 'self' data:; connect-src 'self' data: blob: mlmedia: https://clyucqcuhfajuomuefoh.supabase.co wss://clyucqcuhfajuomuefoh.supabase.co" />
+    content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://mc-heads.net https://clyucqcuhfajuomuefoh.supabase.co mlmedia:; media-src 'self' mlmedia:; font-src 'self' data:; connect-src 'self' data: blob: mlmedia: https://clyucqcuhfajuomuefoh.supabase.co wss://clyucqcuhfajuomuefoh.supabase.co" />
   <title>McLauncher</title>
 </head>
 <body>
@@ -63,6 +63,8 @@
         <button role="tab" data-page="advent" aria-selected="false" data-i18n="tab.advent"></button>
         <button role="tab" data-page="wardrobe" aria-selected="false" data-i18n="tab.wardrobe"></button>
         <button role="tab" data-page="friends" aria-selected="false"><span data-i18n="tab.friends"></span><span class="tab-count" id="friends-count" hidden></span></button>
+        <button role="tab" data-page="teams" aria-selected="false"><span data-i18n="tab.teams"></span><span class="tab-count" id="teams-count" hidden></span></button>
+        <button role="tab" data-page="shots" aria-selected="false" data-i18n="tab.shots"></button>
         <button role="tab" data-page="mods" aria-selected="false" data-i18n="tab.mods"></button>
         <button role="tab" data-page="log" aria-selected="false" data-i18n="tab.log"></button>
       </div>
@@ -72,6 +74,7 @@
         <div class="lights-host" id="lights"></div>
 
         <section class="page page-home" id="page-home" role="tabpanel">
+          <div class="restart-banner" id="restart-banner" role="status" hidden><svg><use href="#i-server"/></svg><span id="restart-text"></span></div>
           <div class="hero-copy">
             <h1 class="display" id="hero-title">La Gran Serie</h1>
             <p class="hero-sub"><span data-i18n="hero.season"></span><span class="hero-sep" aria-hidden="true"></span><span id="countdown"></span></p>
@@ -125,6 +128,39 @@
             <p class="small friend-note" id="friend-note" role="status"></p>
             <section class="friend-requests" id="friend-requests" hidden></section>
             <div class="card-grid" id="friend-list"></div>
+          </div>
+        </section>
+
+        <section class="page page-panel" id="page-teams" role="tabpanel" hidden>
+          <div class="panel glass teams-panel">
+            <header class="panel-head"><h2 class="title" data-i18n="teams.title"></h2><p class="muted" id="teams-sub"></p></header>
+            <p class="small friend-note" id="team-note" role="status"></p>
+            <section class="team-invites" id="team-invites" hidden></section>
+            <div id="team-mine"></div>
+            <form class="team-create" id="team-create" autocomplete="off">
+              <div id="team-create-box" hidden>
+                <h3 class="title-sm" data-i18n="teams.createTitle"></h3>
+                <p class="small muted" data-i18n="teams.rules"></p>
+                <div class="team-create-row">
+                  <input class="input" id="team-name" maxlength="16" data-i18n-placeholder="teams.namePlaceholder" />
+                  <button class="btn-primary" id="team-create-btn" type="submit"><svg><use href="#i-plus"/></svg><span data-i18n="teams.create"></span></button>
+                </div>
+                <div class="swatches" id="team-colors"></div>
+                <p class="small team-cooldown" id="team-cooldown" hidden></p>
+              </div>
+            </form>
+            <h3 class="title-sm" id="team-all-title" data-i18n="teams.all" hidden></h3>
+            <div class="team-grid" id="team-all"></div>
+          </div>
+        </section>
+
+        <section class="page page-panel" id="page-shots" role="tabpanel" hidden>
+          <div class="panel glass shots-panel">
+            <header class="panel-head row">
+              <div><h2 class="title" data-i18n="shots.title"></h2><p class="muted" id="shots-sub"></p></div>
+              <button class="btn-ghost" id="btn-shots-folder"><svg><use href="#i-folder"/></svg><span data-i18n="shots.folder"></span></button>
+            </header>
+            <div class="shots-grid" id="shots-grid"></div>
           </div>
         </section>
 
@@ -226,6 +262,9 @@
         <h3 class="title-sm" data-i18n="settings.game"></h3>
         <label class="field"><span><span data-i18n="settings.ram"></span> <b id="ram-out"></b></span><input type="range" id="ram" min="2048" max="16384" step="512" /></label>
         <label class="check"><input type="checkbox" id="close-on-launch" /><span data-i18n="settings.close"></span></label>
+        <label class="check"><input type="checkbox" id="set-tray" /><span data-i18n="settings.tray"></span></label>
+        <label class="check"><input type="checkbox" id="set-notify" /><span data-i18n="settings.notify"></span></label>
+        <label class="check"><input type="checkbox" id="set-prefetch" /><span data-i18n="settings.prefetch"></span></label>
       </section>
 
       <section class="set-group">

@@ -2,6 +2,7 @@ import { join, relative, sep, basename, delimiter } from 'node:path'
 import { readdir, rm, mkdir, readFile, writeFile, copyFile } from 'node:fs/promises'
 import { watch, type FSWatcher } from 'node:fs'
 import { download, getFreshJson, sha1File } from './net'
+import { fromCache } from './prefetch'
 
 /** url is relative to the manifest, or a full address (resource packs come from their creator's official page). */
 export interface ModpackFile { path: string; url: string; sha1: string; name?: string }
@@ -100,7 +101,8 @@ export async function syncPack(root: string, manifest: Manifest, manifestUrl: st
     const local = await sha1File(target)
     if (local === f.sha1) continue
     if (local !== null && installed[f.path] && local !== installed[f.path]) tampered.push(`${f.path} (changed)`)
-    await download(new URL(f.url, base).toString(), target, f.sha1)
+    // Downloaded in the background already? (see prefetch.ts)
+    if (!(await fromCache(root, f.sha1, target))) await download(new URL(f.url, base).toString(), target, f.sha1)
     installed[f.path] = f.sha1
     downloaded.push(f.path)
   }

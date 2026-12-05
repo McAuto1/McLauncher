@@ -69,6 +69,12 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 	private ApiBridge bridge;
 	private ChatBridge chat;
 	private AuditLog audit;
+	private Supa supa;
+	private Teams teams;
+	private Shares shares;
+	private Restart restart;
+	/** Mod ids allowed on the client: config allowed-mods plus the manifest's modIds. */
+	private final Set<String> allowedModIds = ConcurrentHashMap.newKeySet();
 	private final Gate gate = new Gate(this);
 	private long tick;
 	private TabPlaytime playtime;
@@ -87,6 +93,8 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 		loadAll();
 		getServer().getMessenger().registerIncomingPluginChannel(this, CHANNEL, this);
 		getServer().getMessenger().registerOutgoingPluginChannel(this, COSMETICS);
+		getServer().getMessenger().registerOutgoingPluginChannel(this, Info.CHANNEL);
+		getServer().getMessenger().registerIncomingPluginChannel(this, Info.SHARE, this);
 		getServer().getPluginManager().registerEvents(this, this);
 		gate.createLimbo();
 		getServer().getPluginManager().registerEvents(gate, this);
@@ -109,6 +117,28 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 		// What players wear lives in McLauncher's API (Supabase): check it every 20 s while someone is on.
 		getServer().getScheduler().runTaskTimerAsynchronously(this, this::syncEquipped, 100L, 400L);
 		startPlaytime();
+		startSocial();
+		restart.clearRemote();
+	}
+
+	/** Teams (tab colors, /tc, team HUD), stats sharing and the restart countdown. */
+	private void startSocial() {
+		if (teams != null) teams.stop();
+		if (shares != null) shares.stop();
+		boolean link = getConfig().getBoolean("chat-bridge.enabled", true);
+		supa = new Supa(http, getConfig().getString("chat-bridge.url", ""), getConfig().getString("chat-bridge.key", ""),
+			link ? getConfig().getString("chat-bridge.secret", "") : "");
+		teams = new Teams(this, supa, p -> verified.contains(p.getUniqueId()), this::rename);
+		teams.start();
+		shares = new Shares(this, store, p -> verified.contains(p.getUniqueId()), teams::teamIdOf);
+		shares.start();
+		if (restart == null) restart = new Restart(this, () -> supa, p -> verified.contains(p.getUniqueId()));
+	}
+
+	private void rename(Player p) {
+		Store.PlayerData d = store.find(p.getUniqueId().toString());
+		if (d != null) applyName(p, d);
+		else applyName(p, data(p));
 	}
 
 	private void startPlaytime() {
@@ -132,6 +162,8 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 	public void onDisable() {
 		if (audit != null) audit.stop();
 		if (chat != null) chat.stop();
+		if (teams != null) teams.stop();
+		if (shares != null) shares.stop();
 		if (playtime != null) playtime.stop();
 		if (bridge != null) bridge.uninstall();
 		bridge = null;
@@ -142,11 +174,13 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 
 	private void loadAll() {
 		reloadConfig();
+		allowedModIds.clear();
+		allowedModIds.addAll(getConfig().getStringList("allowed-mods"));
 		verifier = new TicketVerifier(
 			getConfig().getString("ticket-secret", ""),
 			getConfig().getLong("max-ticket-age-hours", 12) * 3600,
 			getConfig().getString("modpack-version", ""),
-			new HashSet<>(getConfig().getStringList("allowed-mods")),
+			allowedModIds,
 			() -> {
 				Set<String> all = new HashSet<>(jarHashes);
 				all.addAll(previousJarHashes);
@@ -157,7 +191,11 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 		if (jarHashes.isEmpty()) {
 			try {
 				Path cached = getDataFolder().toPath().resolve("manifest-cache.json");
-				if (Files.exists(cached)) jarHashes = Set.copyOf(TicketVerifier.jarHashes(Files.readString(cached)));
+				if (Files.exists(cached)) {
+					String json = Files.readString(cached);
+					jarHashes = Set.copyOf(TicketVerifier.jarHashes(json));
+					allowedModIds.addAll(TicketVerifier.modIds(json));
+				}
 			} catch (Exception e) {
 				getLogger().warning("Couldn't read the saved modpack manifest: " + e.getMessage());
 			}
@@ -226,6 +264,7 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 		try {
 			String json = getFresh(manifestUrl);
 			Set<String> fresh = Set.copyOf(TicketVerifier.jarHashes(json));
+			if (!getConfig().getStringList("allowed-mods").isEmpty()) allowedModIds.addAll(TicketVerifier.modIds(json));
 			try {
 				Files.writeString(getDataFolder().toPath().resolve("manifest-cache.json"), json);
 			} catch (IOException ignored) { /* next fetch tries again */ }
@@ -391,6 +430,13 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 
 	@Override
 	public void onPluginMessageReceived(@NotNull String channel, @NotNull Player player, byte @NotNull [] message) {
+		if (Info.SHARE.equals(channel)) {
+			String json;
+			try { json = TicketVerifier.readMcString(message); } catch (RuntimeException ex) { return; }
+			if (json.length() > 4000) return;
+			player.getScheduler().run(this, task -> shares.handle(player, json), null);
+			return;
+		}
 		if (!CHANNEL.equals(channel)) return;
 		TicketVerifier.Result r;
 		try {
@@ -455,6 +501,9 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 		applyName(p, d);
 		getServer().getScheduler().runTaskAsynchronously(this, this::syncEquipped);
 		if (playtime != null && getConfig().getBoolean("tab-playtime", true)) playtime.update(p);
+		teams.syncSoon();
+		restart.sendInfo(p);
+		shares.sendCount(p);
 		// The new player learns what everyone wears; everyone else learns what the new player wears.
 		JsonObject all = new JsonObject();
 		for (Player o : getServer().getOnlinePlayers()) if (verified.contains(o.getUniqueId())) all.add(Store.clean(o.getUniqueId().toString()), ApiServer.equippedOf(data(o)));
@@ -539,6 +588,7 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 	private void applyName(Player p, Store.PlayerData d) {
 		Catalog.Item it = catalog.item(d.equipped.get("name"));
 		if (it == null || !it.raw().has("colors")) {
+			// No name color: the scoreboard team adds [Team] and its color by itself.
 			p.displayName(null);
 			p.playerListName(null);
 			return;
@@ -552,6 +602,8 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 			tag.append(">");
 		}
 		Component name = MiniMessage.miniMessage().deserialize(tag + "<name>", Placeholder.unparsed("name", p.getName()));
+		Component team = teams == null ? null : teams.tag(p);
+		if (team != null) name = team.append(name);
 		p.displayName(name);
 		p.playerListName(name);
 	}
@@ -575,10 +627,34 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 
 	@Override
 	public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, String @NotNull [] args) {
+		if (command.getName().equalsIgnoreCase("tc")) {
+			if (!(sender instanceof Player p)) {
+				sender.sendMessage("Only players have a team.");
+				return true;
+			}
+			if (!verified.contains(p.getUniqueId())) return true;
+			return teams.command(p, args);
+		}
+		if (args.length >= 1 && args[0].equalsIgnoreCase("restart")) {
+			if (args.length == 2 && args[1].equalsIgnoreCase("cancel")) {
+				sender.sendMessage(restart.cancel() ? "Restart called off." : "No restart is planned.");
+				return true;
+			}
+			int minutes;
+			try { minutes = args.length == 2 ? Integer.parseInt(args[1]) : -1; } catch (NumberFormatException e) { minutes = -1; }
+			if (minutes < 1 || minutes > 240) {
+				sender.sendMessage("Usage: /mclauncher restart <minutes 1-240> or /mclauncher restart cancel");
+				return true;
+			}
+			restart.schedule(minutes);
+			sender.sendMessage("Restart in " + minutes + " min. Everyone sees the countdown in the game and in McLauncher.");
+			return true;
+		}
 		if (args.length == 1 && args[0].equalsIgnoreCase("reload")) {
 			loadAll();
 			startChat();
 			startPlaytime();
+			startSocial();
 			sender.sendMessage("McLauncherGuard reloaded. Manifest and catalog are loading in the background.");
 			return true;
 		}
@@ -604,7 +680,10 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 			return true;
 		}
 		if (args.length == 1 && args[0].equalsIgnoreCase("status")) {
-			sender.sendMessage("Mod files known: " + jarHashes.size() + ", catalog items: " + catalog.items.size());
+			sender.sendMessage("Mod files known: " + jarHashes.size() + ", mod ids allowed: " + allowedModIds.size() + ", catalog items: " + catalog.items.size());
+			sender.sendMessage(teams.summary());
+			sender.sendMessage(shares.summary());
+			if (restart.at() > 0) sender.sendMessage("Restart in " + Math.max(0, (restart.at() - System.currentTimeMillis()) / 1000) + " s");
 			for (Player p : getServer().getOnlinePlayers()) {
 				sender.sendMessage(p.getName() + ": " + (verified.contains(p.getUniqueId()) ? "McLauncher" : p.hasPermission("mclauncher.bypass") ? "bypass" : "waiting"));
 			}

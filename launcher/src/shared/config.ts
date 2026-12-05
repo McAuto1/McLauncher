@@ -50,6 +50,12 @@ export interface Settings {
   music: boolean
   musicVolume: number
   lang: Lang
+  /** The X keeps McLauncher running in the tray (for pop-ups). */
+  tray: boolean
+  /** Windows pop-ups: server up, teammates, DMs, events, restarts. */
+  notify: boolean
+  /** Download modpack updates in the background. */
+  prefetch: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -61,7 +67,10 @@ export const DEFAULT_SETTINGS: Settings = {
   sfxVolume: 0.6,
   music: true,
   musicVolume: 0.25,
-  lang: 'auto'
+  lang: 'auto',
+  tray: true,
+  notify: true,
+  prefetch: true
 }
 
 export interface Track { title: string; url: string; /** plays first (McLauncher's own Christmas song) */ first?: boolean }
@@ -87,7 +96,8 @@ export interface ServerStatus {
   pingMs: number
 }
 
-export interface AdventDay { day: number; title: string; detail?: string }
+/** at: when the day's event starts, with its time zone (e.g. 2026-12-12T21:00:00+01:00). McLauncher reminds 10 min before. */
+export interface AdventDay { day: number; title: string; detail?: string; at?: string }
 
 /** Launcher layout set from YesDrip's dev tools: scene pieces to hide and which tabs show, in order. */
 export interface UiConfig { hide: string[]; tabs: string[] }

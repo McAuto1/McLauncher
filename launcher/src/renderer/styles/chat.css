@@ -223,3 +223,9 @@ button.msg-name:hover { color: var(--lantern-300); text-decoration: underline; }
 .msg-del.armed { background: var(--holly-500); color: #fff; }
 .msg-del svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .chat-conv .head-wrap .st-dot { right: -2px; bottom: -2px; width: 11px; height: 11px; border-width: 2px; border-color: var(--midnight-850); }
+
+/* Team channels: a dot in the team's colour instead of # */
+.chat-team-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; vertical-align: 0; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.4); }
+/* Pictures in messages (screenshots) */
+.msg-img { display: block; margin-top: 6px; max-width: min(420px, 100%); border-radius: 8px; overflow: hidden; border: 1px solid var(--border); cursor: zoom-in; }
+.msg-img img { display: block; width: 100%; height: auto; }

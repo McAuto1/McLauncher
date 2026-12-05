@@ -29,8 +29,10 @@ import { applyUi, DEFAULT_UI, fake, fakeMe, fakePlayers, fakeStatus, isDev, loca
 import { initSecrets, previewSecret, renderSecretCount, showDriller, showLumen, showMoon, tabPressed } from './secrets'
 import {
   acceptFriend, addFriend, chatPlayers, chatShown, createTestProfile, deleteTestProfile, friendLists, isDnd, myProfile, openDm, removeFriend,
-  logWatchdog, renderChat, setActivity, setChatAccount, setDnd, statusOf, statusText, testTag, type Activity, type ChatCtx, type FriendRow, type RailDm
+  logWatchdog, openChannel, renderChat, sendDm, setActivity, setChatAccount, setDnd, statusOf, statusText, testTag, type Activity, type ChatCtx, type FriendRow, type RailDm
 } from './chat'
+import { initTeams, loadTeams, renderTeams, teamPlayersChanged } from './teams'
+import { initShots, loadShots } from './shots'
 
 declare global { interface Window { ml: Api } }
 const ml = window.ml
@@ -118,6 +120,8 @@ function openPage(page: string): void {
   wardrobeVisible(page === 'wardrobe', wardrobeCtx)
   if (page === 'log') scrollLog()
   if (page === 'friends') refreshPlayers()
+  if (page === 'teams') renderTeams()
+  if (page === 'shots') void loadShots()
   $('btn-chat').setAttribute('aria-pressed', String(page === 'chat'))
   chatShown(page === 'chat')
   renderRailDms()
@@ -146,7 +150,11 @@ const chatCtx: ChatCtx = {
     b.textContent = dmCount ? (dmCount > 9 ? '9+' : String(dmCount)) : ''
     b.classList.toggle('dot', !dmCount)
   },
-  players: () => renderFriends(),
+  players: () => { renderFriends(); teamPlayersChanged() },
+  teams: () => void loadTeams(),
+  notify: (kind, title, body, open) => popup(kind, title, body, open),
+  restart: (at) => { restartAt = at; renderRestart() },
+  dmIn: (from, body) => { if (gameState === 'running') void ml.linkPush({ from: from.id, name: from.name, body }) },
   dms: (list) => {
     railDms = list
     renderRailDms()
@@ -162,6 +170,44 @@ const chatCtx: ChatCtx = {
     })
   }
 }
+// ---------- Windows pop-ups (only while McLauncher isn't the window in front) ----------
+const popupActions = new Map<string, () => void>()
+let popupN = 0
+async function popup(kind: string, title: string, body: string, open?: () => void): Promise<void> {
+  if (!settings?.notify || (await ml.isFocused())) return
+  const tag = `${kind}:${++popupN}`
+  if (open) popupActions.set(tag, open)
+  if (popupActions.size > 30) popupActions.delete(popupActions.keys().next().value!)
+  void ml.notify({ title, body, tag })
+}
+ml.onNotifyClick((tag: string) => {
+  const run = popupActions.get(tag)
+  if (run) run()
+})
+document.addEventListener('ml:open-page', (e) => openPage((e as CustomEvent<string>).detail))
+
+// ---------- restart countdown (set in the game with /mclauncher restart) ----------
+let restartAt = 0
+let restartTold = 0
+function restartLeft(): string {
+  const s = Math.ceil((restartAt - Date.now()) / 1000)
+  if (s <= 0) return t('restart.now')
+  return s > 60 ? t('restart.min', { n: Math.ceil(s / 60) }) : t('restart.sec', { n: s })
+}
+function renderRestart(): void {
+  const on = restartAt > Date.now() - 120_000
+  const banner = $('restart-banner')
+  banner.hidden = !on
+  if (!on) return
+  $('restart-text').textContent = t('restart.banner', { left: restartLeft() })
+  banner.classList.toggle('last', restartAt - Date.now() <= 60_000)
+  if (restartTold !== restartAt && restartAt > Date.now()) {
+    restartTold = restartAt
+    void popup('restart', t('restart.popupTitle'), t('restart.banner', { left: restartLeft() }), () => openPage('home'))
+  }
+}
+setInterval(() => { if (restartAt) renderRestart() }, 1000)
+
 /** Open private chats as heads under the chat button. A click opens that chat. */
 let railDms: RailDm[] = []
 function renderRailDms(): void {
@@ -466,6 +512,21 @@ function renderToday(): void {
   $('today-detail').textContent = ev?.detail ?? (waiting ? t('advent.open') : content.news[0] ?? '')
 }
 
+/** Ten minutes before an advent event with a set time ("at" in content.json): a pop-up, once. */
+function checkEventSoon(): void {
+  if (!content) return
+  for (const d of content.advent) {
+    if (!d.at) continue
+    const at = Date.parse(d.at)
+    const left = at - Date.now()
+    const key = `ml.eventTold.${d.at}`
+    if (left > 0 && left <= 10 * 60_000 && !localStorage.getItem(key)) {
+      localStorage.setItem(key, '1')
+      void popup('event', t('notify.eventSoon', { name: d.title }), d.detail ?? t('notify.eventSoonBody'), () => openPage('advent'))
+    }
+  }
+}
+
 function renderStatus(): void {
   const el = $('status')
   el.classList.toggle('online', !!status?.online)
@@ -477,8 +538,13 @@ function renderStatus(): void {
       : t('status.offline')
 }
 
+let wasOnline: boolean | null = null
 async function refreshStatus(): Promise<void> {
   status = await ml.status()
+  // The server just came up (after being seen off): worth a pop-up.
+  if (status && wasOnline === false && status.online) void popup('server', t('notify.serverUp'), t('notify.serverUpBody', { name: $('hero-title').textContent ?? '' }), () => openPage('home'))
+  if (status) wasOnline = status.online
+  checkEventSoon()
   if (status?.online) logWatchdog(status.players)
   renderStatus()
   renderOrnaments()
@@ -741,6 +807,11 @@ ml.onStep((s: LaunchStep) => {
   }
   renderPlay()
 })
+// The game's reply box (companion mod) sends DMs through McLauncher's chat sign-in.
+ml.onLinkSend(async (req: { id: number; to: string; body: string }) => {
+  const err = await sendDm(req.to, req.body)
+  void ml.linkResult(req.id, err ? { ok: false, error: err } : { ok: true })
+})
 ml.onProgress((p: number) => ($('play-fill').style.width = `${Math.max(0, Math.min(100, p))}%`))
 ml.onStarted(() => {
   gameState = 'running'
@@ -875,6 +946,9 @@ function renderSettings(): void {
   ram.value = String(settings.ramMb)
   $('ram-out').textContent = `${(settings.ramMb / 1024).toFixed(1)} GB`
   $<HTMLInputElement>('close-on-launch').checked = settings.closeOnLaunch
+  $<HTMLInputElement>('set-tray').checked = settings.tray
+  $<HTMLInputElement>('set-notify').checked = settings.notify
+  $<HTMLInputElement>('set-prefetch').checked = settings.prefetch
   $<HTMLInputElement>('world3d').checked = settings.world3d
   $<HTMLInputElement>('sfx-on').checked = settings.sfx
   $<HTMLInputElement>('music-on').checked = settings.music
@@ -903,6 +977,9 @@ function bindSetting(id: string, read: (el: HTMLInputElement) => void, after?: (
 }
 bindSetting('ram', (el) => (settings.ramMb = Number(el.value)), () => ($('ram-out').textContent = `${(settings.ramMb / 1024).toFixed(1)} GB`))
 bindSetting('close-on-launch', (el) => (settings.closeOnLaunch = el.checked))
+bindSetting('set-tray', (el) => (settings.tray = el.checked))
+bindSetting('set-notify', (el) => (settings.notify = el.checked))
+bindSetting('set-prefetch', (el) => (settings.prefetch = el.checked))
 bindSetting('world3d', (el) => (settings.world3d = el.checked), applyGraphics)
 bindSetting('sfx-on', (el) => (settings.sfx = el.checked), () => configureSfx(settings.sfx, settings.sfxVolume))
 bindSetting('sfx-volume', (el) => (settings.sfxVolume = Number(el.value)), () => {
@@ -1062,6 +1139,8 @@ async function refreshContent(): Promise<void> {
 // ---------- text that depends on the language ----------
 function renderLocalized(): void {
   renderCountdown()
+  renderTeams()
+  if (restartAt) renderRestart()
   renderStatus()
   renderCosmetics()
   renderPlay()
@@ -1100,6 +1179,16 @@ async function init(): Promise<void> {
     },
     itemName: (id) => L(itemById(id)?.name) || id
   })
+  initTeams({
+    toast,
+    teammateOn: (name) => void popup('team', t('notify.teammateOn', { name }), t('notify.teammateOnBody'), () => openPage('teams')),
+    badge: (n) => {
+      const c = $('teams-count')
+      c.hidden = !n
+      c.textContent = `(${n})`
+    }
+  })
+  initShots({ toast, openChannel: (id) => void openChannel(id).then(() => openPage('chat')) })
   openPage(uiCfg.tabs[0])
   renderLocalized()
   logLines.push(...((await ml.getLog()) as string[]))

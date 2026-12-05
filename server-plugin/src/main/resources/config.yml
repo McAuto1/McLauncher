@@ -29,6 +29,7 @@ modpack-version: ""
 manifest-url: "https://raw.githubusercontent.com/McAuto1/McLauncher/main/modpack/manifest.json"
 
 # Mod ids allowed on the client (top-level mods). Extra safety on top of the file check.
+# The manifest's "modIds" list is allowed too (McLauncherGuard 1.6.0+), so new modpack mods need no change here.
 allowed-mods:
   - mclauncher-companion
   - fabric-api

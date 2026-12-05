@@ -3,11 +3,14 @@
   "package": "com.mcauto.mclauncher.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "AbstractContainerScreenAccessor",
     "AvatarRendererMixin",
+    "BossHealthOverlayAccessor",
     "GuiMixin",
     "MusicManagerAccessor",
     "MusicManagerMixin",
     "PlayerTabOverlayMixin",
+    "ScreenshotMixin",
     "SoundOptionsScreenMixin",
     "SplashManagerMixin",
     "TitleScreenMixin"
