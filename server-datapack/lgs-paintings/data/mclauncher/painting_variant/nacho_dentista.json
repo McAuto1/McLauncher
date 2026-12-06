@@ -1,0 +1,13 @@
+{
+  "asset_id": "mclauncher:nacho_dentista",
+  "width": 3,
+  "height": 2,
+  "title": {
+    "translate": "painting.mclauncher.nacho_dentista.title",
+    "color": "yellow"
+  },
+  "author": {
+    "translate": "painting.mclauncher.author",
+    "color": "gray"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "asset_id": "mclauncher:arech_piramide",
+  "width": 2,
+  "height": 2,
+  "title": {
+    "translate": "painting.mclauncher.arech_piramide.title",
+    "color": "yellow"
+  },
+  "author": {
+    "translate": "painting.mclauncher.author",
+    "color": "gray"
+  }
+}

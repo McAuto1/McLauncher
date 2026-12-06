@@ -1,0 +1,13 @@
+{
+  "asset_id": "mclauncher:al_habir",
+  "width": 3,
+  "height": 4,
+  "title": {
+    "translate": "painting.mclauncher.al_habir.title",
+    "color": "yellow"
+  },
+  "author": {
+    "translate": "painting.mclauncher.author",
+    "color": "gray"
+  }
+}

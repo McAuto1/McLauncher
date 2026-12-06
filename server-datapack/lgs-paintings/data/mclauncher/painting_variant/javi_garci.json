@@ -1,0 +1,13 @@
+{
+  "asset_id": "mclauncher:javi_garci",
+  "width": 2,
+  "height": 4,
+  "title": {
+    "translate": "painting.mclauncher.javi_garci.title",
+    "color": "yellow"
+  },
+  "author": {
+    "translate": "painting.mclauncher.author",
+    "color": "gray"
+  }
+}

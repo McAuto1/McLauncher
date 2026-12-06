@@ -1,0 +1,13 @@
+{
+  "asset_id": "mclauncher:makar_toilet",
+  "width": 2,
+  "height": 4,
+  "title": {
+    "translate": "painting.mclauncher.makar_toilet.title",
+    "color": "yellow"
+  },
+  "author": {
+    "translate": "painting.mclauncher.author",
+    "color": "gray"
+  }
+}

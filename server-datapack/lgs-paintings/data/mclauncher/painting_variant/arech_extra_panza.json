@@ -1,0 +1,13 @@
+{
+  "asset_id": "mclauncher:arech_extra_panza",
+  "width": 6,
+  "height": 8,
+  "title": {
+    "translate": "painting.mclauncher.arech_extra_panza.title",
+    "color": "yellow"
+  },
+  "author": {
+    "translate": "painting.mclauncher.author",
+    "color": "gray"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "asset_id": "mclauncher:daniel_corrida",
+  "width": 2,
+  "height": 2,
+  "title": {
+    "translate": "painting.mclauncher.daniel_corrida.title",
+    "color": "yellow"
+  },
+  "author": {
+    "translate": "painting.mclauncher.author",
+    "color": "gray"
+  }
+}

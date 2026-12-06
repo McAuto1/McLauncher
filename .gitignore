@@ -5,3 +5,6 @@ dist/
 build/
 run/
 *.log
+
+# Original photos for the paintings (real people): never in the public repo. tools/paintings/make.py reads them.
+Cuadros_GRANSERIE/
