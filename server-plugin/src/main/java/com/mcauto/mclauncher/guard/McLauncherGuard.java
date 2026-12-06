@@ -360,8 +360,36 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 		"wrong-client", "x18000027" // not a Fabric game at all (vanilla, Lunar, Badlion...)
 	);
 
+	/** Why a join was refused, in words (admins only: a cheater shouldn't learn more than the error code). */
+	private static final Map<String, String> KICK_WORDS = Map.of(
+		"no-launcher", "didn't start the game with McLauncher",
+		"bad-ticket", "McLauncher ticket fake, too old or someone else's",
+		"bad-mods", "mods that aren't in the modpack",
+		"bad-packs", "resource packs from files",
+		"bad-client", "extra Java tools",
+		"paused", "account paused",
+		"wrong-client", "not a Fabric game",
+		"banned", "banned");
+	/** Last refused-join line per player and reason, so retrying doesn't flood the log. */
+	private final Map<String, Long> refusedLogged = new ConcurrentHashMap<>();
+
+	private void logRefused(Player p, String key, String detail) {
+		if (audit == null) return;
+		String k = p.getUniqueId() + "|" + key;
+		long now = System.currentTimeMillis();
+		Long last = refusedLogged.get(k);
+		if (last != null && now - last < 10 * 60_000L) return;
+		refusedLogged.put(k, now);
+		String code = KICK_CODES.get(key);
+		String what = verified.contains(p.getUniqueId()) ? " was kicked" : " couldn't join";
+		audit.post(p.getName() + what + (code != null ? " (error " + code + ")." : "."),
+			p.getName() + what + ": " + KICK_WORDS.getOrDefault(key, key) + (detail.isEmpty() ? "" : " (" + detail + ")")
+				+ (code != null ? ", error " + code : "") + ".");
+	}
+
 	private void kick(Player p, String key, String detail) {
 		kicking.add(p.getUniqueId());
+		logRefused(p, key, detail);
 		String code = KICK_CODES.get(key);
 		if (code != null && getConfig().getBoolean("hide-kick-reasons", true)) {
 			getLogger().info(p.getName() + " kicked " + code + " (" + key + (detail.isEmpty() ? "" : ": " + detail) + ")");
@@ -466,7 +494,8 @@ public final class McLauncherGuard extends JavaPlugin implements Listener, Plugi
 				} + detail;
 				if (store.pause(d, why, Instant.now().getEpochSecond())) {
 					getLogger().warning(player.getName() + " paused, " + why);
-					if (audit != null) audit.postPrivate("McLauncher paused " + player.getName() + "'s account: " + why);
+					if (audit != null) audit.post("The anti-cheat paused " + player.getName() + "'s account. An admin will look at it.",
+						"McLauncher paused " + player.getName() + "'s account: " + why);
 				}
 				kick(player, "paused", why);
 				return;

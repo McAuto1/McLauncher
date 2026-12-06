@@ -217,7 +217,7 @@
     const q = query.toLowerCase()
     const list = people.map((p, i) => [p, i]).filter(([p]) => !q || p.name.toLowerCase().includes(q))
     app.innerHTML = `<header class="top"><div><h1>McLauncher admin</h1><p class="muted">${people.filter((p) => !p.test).length} players, ${people.filter((p) => p.admin).length} admins, ${people.filter((p) => p.banned).length} banned</p></div>
-        <div class="right"><button class="btn" id="log">Admin log</button><button class="btn" id="out">Sign out</button></div></header>
+        <div class="right"><button class="btn" id="vault">Critical logs password</button><button class="btn" id="log">Admin log</button><button class="btn" id="out">Sign out</button></div></header>
       <div class="tools">
         <input class="input" id="q" placeholder="Find a player" value="${esc(query)}" autocomplete="off">
         <form class="add" id="add"><input class="input" id="newAdmin" placeholder="Minecraft name" maxlength="16" pattern="[A-Za-z0-9_]{1,16}" required><button class="btn gold">Make admin</button></form>
@@ -234,6 +234,7 @@
       renderLogin()
     }
     document.getElementById('log').onclick = () => openLog()
+    document.getElementById('vault').onclick = () => openVault()
     document.getElementById('add').onsubmit = (e) => {
       e.preventDefault()
       const name = document.getElementById('newAdmin').value.trim()
@@ -390,6 +391,35 @@
       <div class="dlg-foot"><button class="btn" id="cancel">Close</button></div>
     </div>`
     dlg.querySelector('#cancel').onclick = () => dlg.close()
+    dlg.showModal()
+  }
+
+  // ---------------------------------------------------------------- #critical-logs password
+
+  async function openVault() {
+    let isSet
+    try { isSet = await rpc('site_vault_set', { p_token: token }) } catch (e) { return toast(e.message) }
+    dlg.className = ''
+    dlg.innerHTML = `<form class="dlg" method="dialog" id="vf" autocomplete="off">
+      <div class="dlg-head"><h2>${isSet ? 'Change' : 'Set'} the critical logs password</h2></div>
+      <div class="dlg-body">
+        <p class="muted" style="margin-top:0">#critical-logs in McLauncher has the full detail, coordinates included. Admins open it with this password for 15 minutes, and #public-logs tells everyone each time. ${isSet ? 'Changing it closes it for anyone who has it open.' : ''} Setting or changing it is posted in #public-logs too.</p>
+        <input class="input" id="p1" type="password" autocomplete="new-password" minlength="8" maxlength="200" placeholder="New password (8+ characters)" required style="width:100%;margin-bottom:8px">
+        <input class="input" id="p2" type="password" autocomplete="new-password" minlength="8" maxlength="200" placeholder="Type it again" required style="width:100%">
+      </div>
+      <div class="dlg-foot"><button type="button" class="btn" id="cancel">Cancel</button><button class="btn gold" id="go">Save password</button></div>
+    </form>`
+    dlg.querySelector('#cancel').onclick = () => dlg.close()
+    dlg.querySelector('#vf').onsubmit = async (e) => {
+      e.preventDefault()
+      const a = dlg.querySelector('#p1').value, b = dlg.querySelector('#p2').value
+      if (a !== b) return toast('The two passwords are different.')
+      try {
+        await rpc('site_set_vault_password', { p_token: token, p_password: a })
+        dlg.close()
+        toast('Saved. Keep it somewhere safe: nobody can read it back.')
+      } catch (err) { toast(err.message) }
+    }
     dlg.showModal()
   }
 

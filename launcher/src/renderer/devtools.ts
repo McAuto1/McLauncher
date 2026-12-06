@@ -146,8 +146,26 @@ export function normalizeUi(raw: Partial<UiConfig> | undefined): UiConfig {
   return { hide, tabs: tabs.length ? tabs : [...TABS] }
 }
 
+/** Tabs McLauncher had before saved settings remembered which tabs they knew (0.4.9 added teams and shots). */
+const OLD_TABS = ['home', 'advent', 'wardrobe', 'friends', 'mods', 'log']
+
+/**
+ * The UI settings saved on this PC. A tab added to McLauncher after they were saved shows up too (in its usual
+ * place): the saved list only hides tabs that existed when it was made.
+ */
 export function localUi(): Partial<UiConfig> | undefined {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? undefined } catch { return undefined }
+  let saved: (Partial<UiConfig> & { known?: string[] }) | undefined
+  try { saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? undefined } catch { return undefined }
+  if (!saved?.tabs) return saved
+  const known = saved.known ?? OLD_TABS
+  const tabs = [...saved.tabs]
+  for (const t of TABS) {
+    if (known.includes(t) || tabs.includes(t)) continue
+    // After the closest tab that comes before it in TABS, or first.
+    const before = TABS.slice(0, TABS.indexOf(t)).reverse().find((b) => tabs.includes(b))
+    tabs.splice(before ? tabs.indexOf(before) + 1 : 0, 0, t)
+  }
+  return { hide: saved.hide, tabs }
 }
 
 /** Hide scene pieces with one style tag, and show/reorder the tabs. */
@@ -192,7 +210,17 @@ export interface DevCtx {
   /** Accounts paused for tampering (admins only). */
   paused: () => Promise<Array<{ name: string; reason: string; at: number }>>
   unpause: (player: string) => Promise<string>
+  /** TEMPORARY server console (TickHosting test server). Only works on a PC with the panel API key. */
+  server: {
+    available: () => Promise<boolean>
+    status: () => Promise<ServerConsole>
+    send: (cmd: string) => Promise<ServerConsole>
+    power: (signal: 'start' | 'restart' | 'stop') => Promise<ServerConsole>
+  }
 }
+interface ServerConsole { ok: boolean; error?: string; state?: string; lines?: string[] }
+let consoleLines: string[] = []
+let consoleState = ''
 
 const TAB_NAMES: Record<string, string> = { home: 'Play', advent: 'Advent', wardrobe: 'Wardrobe', friends: 'Friends', mods: 'Mods', log: 'Game log' }
 
@@ -209,6 +237,16 @@ export function renderDev(ctx: DevCtx): void {
 
   host.innerHTML = `
     <p class="muted small">Changes here only affect this PC. Press "Copy UI settings" and send the text to make them everyone's default.</p>
+    <section class="set-group" id="dev-console" hidden>
+      <h3 class="title-sm">Server console (temporary)</h3>
+      <p class="muted small">Runs commands on the test server as the console. Only works on this PC. <span id="dev-console-state">${esc(consoleState)}</span></p>
+      <pre class="dev-console-out" id="dev-console-out" tabindex="0">${esc(consoleLines.join('\n'))}</pre>
+      <form class="dev-console-form" id="dev-console-form">
+        <input class="input" id="dev-console-cmd" placeholder="op ${esc(ctx.me())}" spellcheck="false" autocomplete="off">
+        <button class="btn-primary" type="submit">Run</button>
+      </form>
+      <div class="row gap wrap"><button class="btn-ghost" id="dev-console-op">Op me</button><button class="btn-ghost" id="dev-console-refresh">Refresh log</button><button class="btn-ghost" id="dev-console-start">Start</button><button class="btn-ghost" id="dev-console-restart">Restart</button></div>
+    </section>
     <section class="set-group">
       <h3 class="title-sm">Scene and layout</h3>
       <div class="dev-checks">${ELEMENTS.map((e) => `<label class="check"><input type="checkbox" data-el="${e.id}" ${cfg.hide.includes(e.id) ? '' : 'checked'}><span>${esc(e.label)}</span></label>`).join('')}</div>
@@ -309,6 +347,39 @@ export function renderDev(ctx: DevCtx): void {
   }
   host.querySelectorAll<HTMLButtonElement>('[data-up]').forEach((b) => (b.onclick = () => move(b.dataset.up!, -1)))
   host.querySelectorAll<HTMLButtonElement>('[data-down]').forEach((b) => (b.onclick = () => move(b.dataset.down!, 1)))
+
+  // ---- TEMPORARY server console
+  const out = $('dev-console-out')
+  const showResult = (r: ServerConsole, okNote?: string) => {
+    if (r.state) consoleState = `Server: ${r.state}.`
+    if (r.lines) consoleLines = r.lines
+    if (!r.ok) consoleState = r.error ?? 'Failed.'
+    else if (okNote) consoleState = okNote + (r.state ? ` Server: ${r.state}.` : '')
+    $('dev-console-state').textContent = consoleState
+    out.textContent = consoleLines.join('\n')
+    out.scrollTop = out.scrollHeight
+  }
+  const run = async (btn: HTMLButtonElement | null, fn: () => Promise<ServerConsole>, okNote?: string) => {
+    if (btn) btn.disabled = true
+    try { showResult(await fn(), okNote) } finally { if (btn) btn.disabled = false }
+  }
+  void ctx.server.available().then((yes) => {
+    if (!yes) return
+    $('dev-console').hidden = false
+    out.scrollTop = out.scrollHeight
+    if (!consoleLines.length) void run(null, ctx.server.status)
+  })
+  const cmdBox = $<HTMLInputElement>('dev-console-cmd')
+  $<HTMLFormElement>('dev-console-form').onsubmit = (e) => {
+    e.preventDefault()
+    const cmd = cmdBox.value.trim()
+    if (!cmd) return
+    void run(e.submitter as HTMLButtonElement, () => ctx.server.send(cmd), `Ran: ${cmd}.`).then(() => { cmdBox.value = ''; cmdBox.focus() })
+  }
+  $<HTMLButtonElement>('dev-console-op').onclick = (e) => void run(e.currentTarget as HTMLButtonElement, () => ctx.server.send(`op ${ctx.me()}`), `Ran: op ${ctx.me()}.`)
+  $<HTMLButtonElement>('dev-console-refresh').onclick = (e) => void run(e.currentTarget as HTMLButtonElement, ctx.server.status)
+  $<HTMLButtonElement>('dev-console-start').onclick = (e) => void run(e.currentTarget as HTMLButtonElement, () => ctx.server.power('start'), 'Starting.')
+  $<HTMLButtonElement>('dev-console-restart').onclick = (e) => void run(e.currentTarget as HTMLButtonElement, () => ctx.server.power('restart'), 'Restarting.')
 
   const player = () => $<HTMLInputElement>('dev-player').value.trim() || ctx.me()
   const busy = async (btn: HTMLButtonElement, fn: () => Promise<string>) => {
@@ -468,5 +539,5 @@ export function renderDev(ctx: DevCtx): void {
 }
 
 export function saveLocalUi(cfg: UiConfig): void {
-  localStorage.setItem(KEY, JSON.stringify(cfg))
+  localStorage.setItem(KEY, JSON.stringify({ ...cfg, known: TABS }))
 }

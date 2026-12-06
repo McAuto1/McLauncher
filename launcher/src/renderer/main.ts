@@ -1083,6 +1083,12 @@ const devCtx: DevCtx = {
     const r: Result<{ player: string }> = await ml.unpause(player)
     if (!r.ok) throw new Error(r.error)
     return `${r.data.player} can play again.`
+  },
+  server: {
+    available: () => ml.consoleAvailable(),
+    status: () => ml.consoleStatus(),
+    send: (cmd) => ml.consoleSend(cmd),
+    power: (signal) => ml.consolePower(signal)
   }
 }
 function openDev(): void {

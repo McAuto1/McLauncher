@@ -57,9 +57,11 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.regex.Pattern;
 
 /**
- * Admin log: anything that changes the server is reported to McLauncher's chat.
- * #public-logs gets a short line everyone can read (and the game chat shows it); #private-logs (admins only) gets the
- * full detail. Covers commands from ops, the panel console and RCON, game mode changes, items taken in creative,
+ * Admin log: anything that changes the server is reported to McLauncher's chat, at three levels:
+ * #public-logs (everyone, and the game chat) gets everything that gives no gameplay edge, coordinates hidden;
+ * #private-logs (admins, and ops in the game chat) adds detail that is a little unfair to know (config values, mod
+ * names, which world); #critical-logs (admins, only after typing its password, which everyone sees in #public-logs)
+ * gets the full detail, coordinates included. Covers commands from ops, the panel console and RCON, game mode changes, items taken in creative,
  * command blocks, plugins added/removed, config files edited (also while the server was off), modpack updates and
  * McLauncher's admin tools. There's no switch to turn it off: changing this plugin's config is itself logged, and if the
  * plugin goes quiet while players are on, McLauncher reports that too (see the log_watchdog database function).
@@ -67,6 +69,7 @@ import java.util.regex.Pattern;
 final class AuditLog implements Listener {
 	static final String PUBLIC = "public-logs";
 	static final String PRIVATE = "private-logs";
+	static final String CRITICAL = "critical-logs";
 
 	/** Commands that never change anything: not logged. */
 	private static final Set<String> HARMLESS = Set.of(
@@ -81,17 +84,17 @@ final class AuditLog implements Listener {
 		"luckperms", "co", "coreprotect", "grim", "pvp", "pvpmanager", "mclauncher", "invsee", "vanish", "v", "fly",
 		"god", "heal", "feed", "speed", "spectate", "place", "ride", "damage", "tick", "function", "schedule",
 		"scoreboard", "team", "bossbar", "forceload", "save-off", "save-on", "defaultgamemode", "random", "rotate");
-	/** Commands shown with their arguments in #public-logs (coordinates hidden). Others show only "/name". */
-	private static final Set<String> PUBLIC_ARGS = Set.of(
-		"give", "item", "i", "gamemode", "gm", "gmc", "gms", "gma", "gmsp", "difficulty", "gamerule", "time", "weather",
-		"op", "deop", "ban", "pardon", "kick", "whitelist", "effect", "enchant", "xp", "experience", "clear", "kill",
-		"summon", "tp", "teleport", "tphere", "attribute", "pvp", "defaultgamemode", "worldborder", "fly", "god", "heal",
-		"feed", "speed", "vanish", "v", "mclauncher", "stop", "restart", "reload");
+	/** Commands whose arguments could hold a password: shown as "/name" only, except in #critical-logs. */
+	private static final Set<String> SECRET_ARGS = Set.of("login", "l", "register", "reg", "changepassword", "changepass", "rcon");
+	/** Commands that take x z (two numbers) as a position. */
+	private static final Set<String> FLAT_POS = Set.of("worldborder", "spreadplayers", "forceload");
 	private static final Pattern COORD = Pattern.compile("^[~^]?-?\\d*(\\.\\d+)?$");
 	private static final Pattern SECRET_LINE = Pattern.compile("(?i)(pass|secret|token|key|seed|rcon|ip\\b|address)[^:=]*[:=]");
 	private static final Set<String> ROOT_FILES = Set.of(
 		"server.properties", "bukkit.yml", "spigot.yml", "commands.yml", "permissions.yml", "ops.json", "whitelist.json",
 		"banned-players.json", "banned-ips.json");
+	/** Config of the anti-cheat side (Grim, anti-xray in paper-world, this plugin): values would help cheaters, so admins only. */
+	private static final Pattern ANTICHEAT_FILE = Pattern.compile("(?i)(grim|anti.?xray|paper-world|mclauncherguard|pvpmanager)");
 	private static final Set<String> NAME_LISTS = Set.of("ops.json", "whitelist.json", "banned-players.json");
 	private static final Set<String> TEXT_EXT = Set.of("yml", "yaml", "json", "properties", "toml", "conf", "txt");
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -200,27 +203,38 @@ final class AuditLog implements Listener {
 
 	// ------------------------------------------------------------------ logging
 
-	/** One event: a short line for everyone and the full detail for admins. */
+	/** One event: a line for everyone, and the detail for admins (no coordinates in it). */
 	void post(String publicText, String privateText) {
-		String time = Instant.now().toString();
-		appendLocal(time + " " + privateText);
+		post(publicText, privateText, privateText);
+	}
+
+	/**
+	 * One event at three levels. publicText: everyone (null = not public). privateText: admins, nothing that shows where
+	 * anyone is. criticalText: the full detail, coordinates included (null = same as privateText).
+	 */
+	void post(String publicText, String privateText, String criticalText) {
+		String priv = privateText != null ? privateText : publicText;
+		String crit = criticalText != null ? criticalText : priv;
+		appendLocal(Instant.now() + " " + crit);
 		if (publicText != null) queue.add(new Entry(PUBLIC, cap(publicText)));
-		queue.add(new Entry(PRIVATE, cap(privateText != null ? privateText : publicText)));
+		queue.add(new Entry(PRIVATE, cap(priv)));
+		queue.add(new Entry(CRITICAL, cap(crit)));
 		if (inGame && publicText != null) {
 			Component pub = Component.text("[Log] ", NamedTextColor.DARK_GRAY).append(Component.text(publicText, NamedTextColor.GRAY));
-			Component priv = Component.text("[Log] ", NamedTextColor.DARK_GRAY).append(Component.text(privateText != null ? privateText : publicText, NamedTextColor.GRAY));
+			Component op = Component.text("[Log] ", NamedTextColor.DARK_GRAY).append(Component.text(priv, NamedTextColor.GRAY));
 			Runnable show = () -> {
-				for (Player p : Bukkit.getOnlinePlayers()) p.sendMessage(p.isOp() ? priv : pub);
+				for (Player p : Bukkit.getOnlinePlayers()) p.sendMessage(p.isOp() ? op : pub);
 			};
 			if (Bukkit.isPrimaryThread()) show.run();
 			else Bukkit.getScheduler().runTask(plugin, show);
 		}
 	}
 
-	/** Only admins should know (for example why an account was paused). */
+	/** Only admins should know (#private-logs and #critical-logs, not the game chat). */
 	void postPrivate(String text) {
 		appendLocal(Instant.now() + " " + text);
 		queue.add(new Entry(PRIVATE, cap(text)));
+		queue.add(new Entry(CRITICAL, cap(text)));
 	}
 
 	private static String cap(String s) {
@@ -336,11 +350,9 @@ final class AuditLog implements Listener {
 
 	private void command(String who, String label, String line) {
 		String args = line.contains(" ") ? line.substring(line.indexOf(' ') + 1).trim() : "";
-		String pub;
-		if (label.equals("seed")) pub = who + " looked at the world seed";
-		else if (PUBLIC_ARGS.contains(label) && !args.isEmpty()) pub = who + " used /" + label + " " + hideCoords(args);
-		else pub = who + " used /" + label;
-		post(pub, who + " ran /" + line);
+		String shown = args.isEmpty() || SECRET_ARGS.contains(label) ? "" : " " + hideCoords(label, args);
+		String pub = label.equals("seed") ? who + " looked at the world seed" : who + " used /" + label + shown;
+		post(pub, who + " ran /" + label + shown, who + " ran /" + line);
 	}
 
 	private static String label(String line) {
@@ -351,14 +363,26 @@ final class AuditLog implements Listener {
 		return colon >= 0 ? l.substring(colon + 1) : l;
 	}
 
-	/** Three numbers in a row (x y z) or any ~ / ^ position become "…", so a /tp doesn't give away where a base is. */
-	private static String hideCoords(String args) {
-		String[] t = args.trim().split("\s+");
+	private static final Pattern SELECTOR_POS = Pattern.compile("(?i)\\b(x|y|z|dx|dy|dz)=~?-?[\\d.]+");
+	private static final Pattern LIST_POS = Pattern.compile("\\[\\s*-?[\\d.]+[dDfF]?\\s*,\\s*-?[\\d.]+[dDfF]?\\s*,\\s*-?[\\d.]+[dDfF]?\\s*]");
+
+	/**
+	 * Positions become "…", so a /tp doesn't give away where a base is: three numbers in a row (x y z), any ~ or ^
+	 * position, x=/z= in selectors, [x, y, z] lists (Pos:[...]), and two numbers in a row for commands that take x z.
+	 */
+	static String hideCoords(String label, String args) {
+		String a = SELECTOR_POS.matcher(args).replaceAll("$1=…");
+		a = LIST_POS.matcher(a).replaceAll("[…]");
+		String[] t = a.trim().split("\\s+");
+		boolean flat = FLAT_POS.contains(label);
 		List<String> out = new ArrayList<>();
 		for (int i = 0; i < t.length; i++) {
 			if (i + 2 < t.length && isCoord(t[i]) && isCoord(t[i + 1]) && isCoord(t[i + 2])) {
 				out.add("…");
 				i += 2;
+			} else if (flat && i + 1 < t.length && isCoord(t[i]) && isCoord(t[i + 1])) {
+				out.add("…");
+				i += 1;
 			} else if (t[i].startsWith("~") || t[i].startsWith("^")) out.add("…");
 			else out.add(t[i]);
 		}
@@ -376,9 +400,9 @@ final class AuditLog implements Listener {
 		Player p = e.getPlayer();
 		GameMode from = p.getGameMode(), to = e.getNewGameMode();
 		String cause = e.getCause().name().toLowerCase(Locale.ROOT).replace('_', ' ');
-		post(p.getName() + " switched from " + mode(from) + " to " + mode(to),
-			p.getName() + " switched from " + mode(from) + " to " + mode(to) + " (" + cause + ") at "
-				+ p.getWorld().getName() + " " + p.getLocation().getBlockX() + " " + p.getLocation().getBlockY() + " " + p.getLocation().getBlockZ());
+		String line = p.getName() + " switched from " + mode(from) + " to " + mode(to) + " (" + cause + ") in " + p.getWorld().getName();
+		post(p.getName() + " switched from " + mode(from) + " to " + mode(to), line,
+			line + " at " + p.getLocation().getBlockX() + " " + p.getLocation().getBlockY() + " " + p.getLocation().getBlockZ());
 		if (to == GameMode.CREATIVE && from != GameMode.CREATIVE) {
 			creativeStart.put(p.getUniqueId(), count(p));
 			creativeSince.put(p.getUniqueId(), System.currentTimeMillis());
@@ -428,9 +452,9 @@ final class AuditLog implements Listener {
 		if (m == Material.COMMAND_BLOCK || m == Material.CHAIN_COMMAND_BLOCK || m == Material.REPEATING_COMMAND_BLOCK
 			|| m == Material.STRUCTURE_BLOCK || m == Material.JIGSAW) {
 			var l = e.getBlockPlaced().getLocation();
-			post(e.getPlayer().getName() + " placed a " + m.getKey().getKey().replace('_', ' '),
-				e.getPlayer().getName() + " placed a " + m.getKey().getKey().replace('_', ' ') + " at " + l.getWorld().getName()
-					+ " " + l.getBlockX() + " " + l.getBlockY() + " " + l.getBlockZ());
+			String what = e.getPlayer().getName() + " placed a " + m.getKey().getKey().replace('_', ' ');
+			post(what, what + " in " + l.getWorld().getName(),
+				what + " in " + l.getWorld().getName() + " at " + l.getBlockX() + " " + l.getBlockY() + " " + l.getBlockZ());
 		}
 	}
 
@@ -553,7 +577,7 @@ final class AuditLog implements Listener {
 				continue;
 			}
 			if (a == null) {
-				out.add(new String[] { "New file: " + path, "New file: " + path + preview(b.text()) });
+				out.add(new String[] { "New file: " + path + (ANTICHEAT_FILE.matcher(path).find() ? "" : preview(b.text())), "New file: " + path + preview(b.text()) });
 			} else if (b == null) {
 				out.add(new String[] { "File deleted: " + path, "File deleted: " + path });
 			} else {
@@ -592,6 +616,12 @@ final class AuditLog implements Listener {
 		for (String l : came) shown.add(mask(l));
 		List<String> was = new ArrayList<>();
 		for (String l : gone) was.add(mask(l));
+		if (ANTICHEAT_FILE.matcher(path).find()) {
+			String pub = "Anti-cheat setting changed in " + path + " (" + Math.max(1, shown.size() + was.size()) + " line(s); the values are for admins only)";
+			String priv = "Changed " + path + ". Now: " + (shown.isEmpty() ? "-" : String.join(" | ", shown.subList(0, Math.min(10, shown.size()))))
+				+ ". Was: " + (was.isEmpty() ? "-" : String.join(" | ", was.subList(0, Math.min(10, was.size()))));
+			return new String[] { pub, priv };
+		}
 		String pub = "Setting changed in " + path + (shown.isEmpty() ? " (lines removed)" : ": " + String.join(" | ", shown.subList(0, Math.min(3, shown.size()))))
 			+ (shown.size() > 3 ? " (+" + (shown.size() - 3) + " more)" : "");
 		String priv = "Changed " + path + ". Now: " + (shown.isEmpty() ? "-" : String.join(" | ", shown.subList(0, Math.min(10, shown.size()))))
@@ -684,6 +714,6 @@ final class AuditLog implements Listener {
 	}
 
 	static String hideCoordsForTest(String args) {
-		return hideCoords(args);
+		return hideCoords("tp", args);
 	}
 }

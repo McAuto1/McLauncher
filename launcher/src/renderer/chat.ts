@@ -18,7 +18,7 @@ export interface Profile {
 }
 const COLS = 'id, mc_uuid, name, admin, test, last_seen, activity, dnd, seen_at, lgs_at'
 interface Friend { requester: string; addressee: string; accepted: boolean; created_at: string }
-interface Channel { id: string; name_en: string; name_es: string; sort: number; admin_only: boolean; private?: boolean; system?: boolean; team?: string | null }
+interface Channel { id: string; name_en: string; name_es: string; sort: number; admin_only: boolean; private?: boolean; system?: boolean; team?: string | null; locked?: boolean }
 interface Msg {
   id: number; channel: string; author: string | null; author_mc: string; author_name: string
   body: string; source: 'launcher' | 'game' | 'log'; created_at: string; deleted_at: string | null; image?: string | null
@@ -79,6 +79,11 @@ let picking = false
 let pickQuery = ''
 /** Admins: the "add channel" form is open. */
 let addingCh = false
+/** #critical-logs: is a password set, and until when it's open for me (0 = closed). */
+let vault: { set: boolean; until: number } | null = null
+let vaultNote = ''
+let vaultBusy = false
+let vaultTimer: ReturnType<typeof setTimeout> | null = null
 
 const plainUuid = (u: string) => u.replace(/-/g, '').toLowerCase()
 const keyFor = (test: string | null) => (test ? `test:${test.toLowerCase()}` : 'main')
@@ -154,6 +159,8 @@ export async function setChatAccount(a: Account | null, c: ChatCtx, test: string
   idKey = key
   me = null
   logs.clear()
+  vault = null
+  if (vaultTimer) clearTimeout(vaultTimer)
   full.clear()
   unread.clear()
   dms = []
@@ -580,7 +587,9 @@ export function chatShown(on: boolean): void {
 async function select(v: View): Promise<void> {
   view = v
   picking = false
-  if (v.kind === 'channel') {
+  const locked = v.kind === 'channel' && !!channels.find((c) => c.id === v.id)?.locked
+  if (locked) await vaultStatus()
+  if (v.kind === 'channel' && (!locked || vaultOpen())) {
     try { await loadChannel(v.id) } catch (e) { errorText = friendly(String((e as Error).message ?? e)) }
     const log = logs.get(v.id) ?? []
     if (log.length) localStorage.setItem(readKey(v.id), String(log[log.length - 1].id))
@@ -752,6 +761,81 @@ function messageRows(items: { id: number; who: string; mc: string; author: strin
   return out
 }
 
+// ---------------------------------------------------------------- #critical-logs (password)
+
+const vaultOpen = (): boolean => !!vault && vault.until > Date.now()
+
+async function vaultStatus(): Promise<void> {
+  try {
+    const r = (await rpcOrThrow('vault_status', {})) as { set: boolean; until: string | null }
+    vault = { set: r.set, until: r.until ? Date.parse(r.until) : 0 }
+  } catch {
+    vault = { set: false, until: 0 }
+  }
+  armVaultTimer()
+}
+
+/** When it closes on its own: forget what was shown. */
+function armVaultTimer(): void {
+  if (vaultTimer) clearTimeout(vaultTimer)
+  vaultTimer = null
+  if (!vaultOpen()) return
+  vaultTimer = setTimeout(() => {
+    vault = vault && { ...vault, until: 0 }
+    forgetLocked()
+    render()
+  }, vault!.until - Date.now() + 500)
+}
+
+function forgetLocked(): void {
+  for (const c of channels) if (c.locked) { logs.delete(c.id); full.delete(c.id) }
+}
+
+function vaultHtml(): string {
+  if (!vault?.set) return `<div class="chat-vault"><svg class="chat-vault-icon"><use href="#i-lock"/></svg><p class="title-sm">${esc(t('vault.title'))}</p><p class="muted">${esc(t('vault.unset'))}</p></div>`
+  return `<form class="chat-vault" id="vault-form" autocomplete="off">
+      <svg class="chat-vault-icon"><use href="#i-lock"/></svg>
+      <p class="title-sm">${esc(t('vault.title'))}</p>
+      <p class="muted">${esc(t('vault.explain'))}</p>
+      <input class="input" id="vault-pass" type="password" autocomplete="off" maxlength="200" placeholder="${esc(t('vault.placeholder'))}" aria-label="${esc(t('vault.placeholder'))}" />
+      <button class="btn-primary" type="submit" ${vaultBusy ? 'disabled' : ''}>${esc(t('vault.open'))}</button>
+      <p class="small chat-vault-note" role="status">${esc(vaultNote)}</p>
+    </form>`
+}
+
+async function openVault(): Promise<void> {
+  const el = document.getElementById('vault-pass') as HTMLInputElement | null
+  const pass = el?.value ?? ''
+  if (!pass || vaultBusy) return
+  vaultBusy = true
+  vaultNote = ''
+  try {
+    const r = (await rpcOrThrow('vault_open', { p_password: pass })) as { ok: boolean; until?: string; error?: string; left?: number }
+    if (el) el.value = ''
+    if (r.ok && r.until) {
+      vault = { set: true, until: Date.parse(r.until) }
+      forgetLocked()
+      armVaultTimer()
+      vaultBusy = false
+      await select(view)
+      return
+    }
+    vaultNote = r.error === 'wait' ? t('vault.wait') : r.error === 'unset' ? t('vault.unset') : t('vault.wrong', { n: Math.max(0, r.left ?? 0) })
+  } catch (e) {
+    vaultNote = String((e as Error).message ?? e)
+  }
+  vaultBusy = false
+  render()
+}
+
+async function closeVault(): Promise<void> {
+  try { await rpcOrThrow('vault_close', {}) } catch { /* it closes on its own anyway */ }
+  if (vault) vault.until = 0
+  armVaultTimer()
+  forgetLocked()
+  render()
+}
+
 function mainHtml(): string {
   if (picking) return pickerHtml()
   let title = ''
@@ -765,6 +849,10 @@ function mainHtml(): string {
     sub = c?.team ? t('chat.sub.team') : t(`chat.sub.${view.id}` as Key) === `chat.sub.${view.id}` ? '' : t(`chat.sub.${view.id}` as Key)
     canPost = !c?.system && (!c?.admin_only || !!me?.admin)
     placeholder = canPost ? t('chat.write', { where: c ? channelName(c) : '' }) : t(c?.system ? 'chat.logsOnly' : 'chat.err.admins')
+    if (c?.locked && !vaultOpen()) {
+      return `<header class="chat-head"><div><h2 class="title-sm">${esc(title)}</h2><p class="small">${esc(sub)}</p></div></header>${vaultHtml()}`
+    }
+    if (c?.locked) sub = t('vault.openUntil', { time: timeFmt().format(new Date(vault!.until)) })
     const log = logs.get(view.id) ?? []
     rows = (full.has(view.id) ? '' : `<li class="msg-older"><button class="btn-ghost" id="chat-older">${esc(t('chat.older'))}</button></li>`)
       + messageRows(log.map((m) => ({ id: m.id, who: m.author_name, mc: m.author_mc, author: m.author, body: m.body, at: m.created_at, game: m.source === 'game', log: m.source === 'log', test: m.author_mc.startsWith('test:'), image: m.image })), 'channel')
@@ -785,7 +873,9 @@ function mainHtml(): string {
   }
   const other = view.kind === 'dm' ? profiles.get(view.id) : undefined
   const headImg = other ? `<img class="chat-head-img" src="${headOf(other, 40)}" alt="" />` : ''
-  return `<header class="chat-head">${headImg}<div><h2 class="title-sm">${esc(title)}${testTag(other)}</h2>${sub ? `<p class="small">${esc(sub)}</p>` : ''}</div></header>
+  const closeBtn = view.kind === 'channel' && channels.find((c) => c.id === view.id)?.locked
+    ? `<button class="btn-ghost sm chat-vault-close" id="vault-close">${esc(t('vault.close'))}</button>` : ''
+  return `<header class="chat-head">${headImg}<div><h2 class="title-sm">${esc(title)}${testTag(other)}</h2>${sub ? `<p class="small">${esc(sub)}</p>` : ''}</div>${closeBtn}</header>
     <ol class="chat-log" id="chat-log" aria-live="polite">${rows}</ol>
     <form class="chat-compose" id="chat-form">
       <textarea class="input chat-input" id="chat-input" rows="1" maxlength="${view.kind === 'dm' ? 1000 : 500}"
@@ -818,6 +908,8 @@ function render(scrollDown = false): void {
   const nearBottom = !logEl || logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 80
   const draft = (document.getElementById('chat-input') as HTMLTextAreaElement | null)?.value ?? ''
   const hadFocus = document.activeElement?.id === 'chat-input'
+  const pass = (document.getElementById('vault-pass') as HTMLInputElement | null)?.value ?? ''
+  const passFocus = document.activeElement?.id === 'vault-pass'
   const oldTop = logEl?.scrollTop ?? 0
 
   side.innerHTML = sideHtml()
@@ -829,6 +921,11 @@ function render(scrollDown = false): void {
     input.value = draft
     autosize(input)
     if (hadFocus) input.focus()
+  }
+  const passEl = document.getElementById('vault-pass') as HTMLInputElement | null
+  if (passEl) {
+    passEl.value = pass
+    if (passFocus) passEl.focus()
   }
   const log = document.getElementById('chat-log')
   if (log) log.scrollTop = scrollDown || nearBottom ? log.scrollHeight : oldTop
@@ -911,6 +1008,10 @@ function wire(): void {
       after.scrollTop = after.scrollHeight - before
     }
   }
+  const vform = document.getElementById('vault-form') as HTMLFormElement | null
+  if (vform) vform.onsubmit = (e) => { e.preventDefault(); void openVault() }
+  const vclose = document.getElementById('vault-close')
+  if (vclose) vclose.onclick = () => void closeVault()
   const form = document.getElementById('chat-form') as HTMLFormElement | null
   const input = document.getElementById('chat-input') as HTMLTextAreaElement | null
   if (form && input) {

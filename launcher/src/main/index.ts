@@ -19,6 +19,7 @@ import { mcSongFile, mcTracks } from './mcmusic'
 import { answerSend, pushDm, startLink, stopLink, type LinkDm } from './link'
 import { prefetch } from './prefetch'
 import { ensureJava, javaComponent } from './java'
+import { consoleAvailable, consolePower, consoleSend, consoleStatus } from './console'
 
 let win: BrowserWindow | null = null
 let running = false
@@ -260,6 +261,11 @@ ipcMain.handle('api:paused', wrap(() => apiPaused()))
 ipcMain.handle('chat:signIn', wrap(() => chatSignIn()))
 ipcMain.handle('api:unpause', wrap((player: string) => apiUnpause(player)))
 ipcMain.handle('cosmetics:catalog', () => loadCatalog())
+// TEMPORARY server console (dev tools). Remove before the season starts.
+ipcMain.handle('console:available', () => consoleAvailable())
+ipcMain.handle('console:status', () => consoleStatus())
+ipcMain.handle('console:send', (_e, cmd: string) => consoleSend(cmd))
+ipcMain.handle('console:power', (_e, signal: string) => consolePower(signal))
 ipcMain.handle('clipboard:write', (_e, text: string) => clipboard.writeText(String(text)))
 
 ipcMain.handle('music:list', async (): Promise<Track[]> => {

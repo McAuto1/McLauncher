@@ -19,6 +19,10 @@ class AuditLogTest {
 		assertEquals("Steve …", AuditLog.hideCoordsForTest("Steve 1200 64 -3400"));
 		assertEquals("Steve …", AuditLog.hideCoordsForTest("Steve ~ ~10 ~"));
 		assertEquals("Steve diamond 64", AuditLog.hideCoordsForTest("Steve diamond 64"));
+		assertEquals("@e[x=…,y=…,z=…,distance=..5]", AuditLog.hideCoords("kill", "@e[x=100,y=64,z=-20,distance=..5]"));
+		assertEquals("@s Pos […]", AuditLog.hideCoords("data", "@s Pos [1.5d, 64.0d, -3.25d]"));
+		assertEquals("center …", AuditLog.hideCoords("worldborder", "center 1500 -200"));
+		assertEquals("give Steve speed 30 2", "give " + AuditLog.hideCoords("effect", "Steve speed 30 2"));
 	}
 
 	@Test void reportsSettingChanges() {

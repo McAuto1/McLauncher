@@ -365,3 +365,9 @@ select.input option, select.input optgroup { background: var(--midnight-850); }
 
 /* ---------- Wardrobe: secret items ---------- */
 .tile-tag.secret { color: var(--st-lgs); }
+
+/* TEMPORARY server console (dev tools) */
+.dev-console-out { margin: 0; height: 200px; overflow: auto; padding: var(--s-2); border: 1px solid var(--border); border-radius: 8px;
+  background: rgba(0, 0, 0, .35); font: 12px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+.dev-console-form { display: grid; grid-template-columns: 1fr auto; gap: var(--s-2); }
+.dev-console-form .input { font-family: ui-monospace, Consolas, monospace; }
